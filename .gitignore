@@ -6,4 +6,7 @@ __pycache__/
 **/bin/
 **/obj/
 src/Web/App_Data/
+analytics/artifacts/*
+!analytics/artifacts/nyc_random_forest.joblib
+!analytics/artifacts/nyc_metrics.json
 .vs/

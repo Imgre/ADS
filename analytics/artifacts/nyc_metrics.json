@@ -1,0 +1,77 @@
+{
+  "dataset": "https://data.cityofnewyork.us/resource/76xm-jjuj.json",
+  "time_zone": "America/New_York",
+  "start": "2025-10-01",
+  "end_exclusive": "2026-10-01",
+  "holdout_start": "2026-09-03",
+  "holdout_samples": 3360,
+  "evaluation_training_samples": 40430,
+  "training_samples": 43790,
+  "incident_count": 1604249,
+  "excluded_local_hours": [
+    "2025-11-02T01:00:00",
+    "2026-03-08T02:00:00"
+  ],
+  "excluded_incident_count": 331,
+  "mae": 5.281149265403731,
+  "weekday_hour_baseline_mae": 5.2989106363163305,
+  "boroughs": {
+    "Bronx": {
+      "incidents": 378336,
+      "mae": 5.309340053170737,
+      "weekday_hour_baseline_mae": 5.343500718739877,
+      "empirical_error_radius": 10.735425769830723
+    },
+    "Brooklyn": {
+      "incidents": 445640,
+      "mae": 7.250267346512453,
+      "weekday_hour_baseline_mae": 7.26024637786979,
+      "empirical_error_radius": 14.323196331735348
+    },
+    "Manhattan": {
+      "incidents": 384275,
+      "mae": 6.287059602435241,
+      "weekday_hour_baseline_mae": 6.329566141299479,
+      "empirical_error_radius": 13.481683778443584
+    },
+    "Queens": {
+      "incidents": 327070,
+      "mae": 5.34579295091611,
+      "weekday_hour_baseline_mae": 5.3610392532772995,
+      "empirical_error_radius": 11.46404154901945
+    },
+    "Staten Island": {
+      "incidents": 68928,
+      "mae": 2.2132863739841135,
+      "weekday_hour_baseline_mae": 2.2002006903952056,
+      "empirical_error_radius": 4.650282421099219
+    }
+  },
+  "features": [
+    "hour",
+    "day_of_week",
+    "is_weekend"
+  ],
+  "estimator_parameters": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "criterion": "squared_error",
+    "max_depth": 8,
+    "max_features": 1.0,
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 80,
+    "n_jobs": 1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "scikit_learn_version": "1.9.1",
+  "history_sha256": "9c17c7c566b162676f48537bf939e380ae3470370f6464da0725cd9351e82ca7"
+}

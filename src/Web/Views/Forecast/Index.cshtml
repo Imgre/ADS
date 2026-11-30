@@ -8,7 +8,10 @@
 }
 <header class="page-head">
     <h1>Прогноз вызовов</h1>
-    <form asp-action="Calculate" method="post"><button>Построить прогноз на 12 часов</button></form>
+    <div class="inline">
+        <a class="button secondary" asp-action="Nyc">Прогноз Нью-Йорка</a>
+        <form asp-action="Calculate" method="post"><button>Построить прогноз на 12 часов</button></form>
+    </div>
 </header>
 @if (Model.Selected is { } run)
 {

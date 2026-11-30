@@ -26,6 +26,12 @@ public sealed class AnalyticsApiClient(HttpClient client)
         return result;
     }
 
+    public async Task<NycForecastResponse> GetNycForecastAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(() => client.GetAsync("forecast/nyc", cancellationToken), cancellationToken);
+        return await ReadResponseAsync<NycForecastResponse>(response, cancellationToken);
+    }
+
     public async Task<OptimizeResponse> OptimizeAsync(OptimizeRequest request, CancellationToken cancellationToken)
     {
         var result = await PostAsync<OptimizeResponse>("optimize", request, cancellationToken);
@@ -42,6 +48,11 @@ public sealed class AnalyticsApiClient(HttpClient client)
     private async Task<T> PostAsync<T>(string endpoint, object request, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(() => client.PostAsJsonAsync(endpoint, request, cancellationToken), cancellationToken);
+        return await ReadResponseAsync<T>(response, cancellationToken);
+    }
+
+    private static async Task<T> ReadResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         if (!response.IsSuccessStatusCode)
         {
             string? detail = null;

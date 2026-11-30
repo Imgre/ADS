@@ -6,6 +6,9 @@ public record ForecastRequest(int HorizonHours, DateTime StartAtUtc, IReadOnlyLi
     IReadOnlyList<HistoricalHour> History);
 public record ForecastPoint(int DistrictId, DateTime ForecastAtUtc, double PredictedCalls, double LowerBound, double UpperBound);
 public record ForecastResponse(string ModelName, double? Mae, int TrainingSamples, int HorizonHours, IReadOnlyList<ForecastPoint> Items);
+public record NycForecastResponse(string ModelName, double Mae, int TrainingSamples, int HorizonHours,
+    IReadOnlyList<ForecastPoint> Items, IReadOnlyList<ForecastDistrict> Districts,
+    DateOnly TrainingStart, DateOnly TrainingEndExclusive, string TimeZone);
 public record CrewPosition(int CrewId, int CurrentDistrictId);
 public record DistrictDemand(int DistrictId, double ForecastCalls);
 public record TravelTime(int FromDistrictId, int ToDistrictId, double Minutes);

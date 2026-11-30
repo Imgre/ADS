@@ -16,6 +16,20 @@ public sealed class ForecastController(AnalyticsRepository repository, DispatchR
         return View(new ForecastPage(runs, selected, selected is null ? [] : repository.Points(selected.Id), dispatch.Districts()));
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Nyc(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return View(await api.GetNycForecastAsync(cancellationToken));
+        }
+        catch (AnalyticsApiException exception)
+        {
+            TempData["Error"] = exception.Message;
+            return View();
+        }
+    }
+
     [HttpPost]
     public async Task<IActionResult> Calculate(CancellationToken cancellationToken)
     {
