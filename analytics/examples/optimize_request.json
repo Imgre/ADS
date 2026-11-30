@@ -1,0 +1,24 @@
+{
+  "crews": [
+    { "crewId": 11, "currentDistrictId": 1 },
+    { "crewId": 12, "currentDistrictId": 2 },
+    { "crewId": 13, "currentDistrictId": 2 },
+    { "crewId": 14, "currentDistrictId": 3 }
+  ],
+  "districts": [
+    { "districtId": 1, "forecastCalls": 18.5 },
+    { "districtId": 2, "forecastCalls": 9.0 },
+    { "districtId": 3, "forecastCalls": 4.5 }
+  ],
+  "travelTimes": [
+    { "fromDistrictId": 1, "toDistrictId": 1, "minutes": 0 },
+    { "fromDistrictId": 1, "toDistrictId": 2, "minutes": 12 },
+    { "fromDistrictId": 1, "toDistrictId": 3, "minutes": 18 },
+    { "fromDistrictId": 2, "toDistrictId": 1, "minutes": 12 },
+    { "fromDistrictId": 2, "toDistrictId": 2, "minutes": 0 },
+    { "fromDistrictId": 2, "toDistrictId": 3, "minutes": 9 },
+    { "fromDistrictId": 3, "toDistrictId": 1, "minutes": 18 },
+    { "fromDistrictId": 3, "toDistrictId": 2, "minutes": 9 },
+    { "fromDistrictId": 3, "toDistrictId": 3, "minutes": 0 }
+  ]
+}
