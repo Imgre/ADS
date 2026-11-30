@@ -1,0 +1,64 @@
+@model ForecastPage
+@{
+    ViewData["Title"] = "Прогноз";
+    var names = Model.Districts.ToDictionary(district => district.Id, district => district.Name);
+    var totals = Model.Points.GroupBy(point => point.ForecastAtUtc)
+        .Select(group => (Hour: group.Key, Total: group.Sum(point => point.PredictedCalls))).ToArray();
+    var max = Math.Max(1, totals.Select(point => point.Total).DefaultIfEmpty().Max());
+}
+<header class="page-head">
+    <h1>Прогноз вызовов</h1>
+    <form asp-action="Calculate" method="post"><button>Построить прогноз на 12 часов</button></form>
+</header>
+@if (Model.Selected is { } run)
+{
+    <section class="panel">
+        <div class="page-head compact">
+            <div>
+                <h2>Прогноз #@run.Id</h2>
+                <p class="muted">@run.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") · @run.ModelName · @run.TrainingSamples почасовых наблюдений</p>
+            </div>
+            <a class="button secondary" asp-controller="Optimization" asp-action="Index" asp-route-forecastId="@run.Id">К распределению</a>
+        </div>
+        <p><strong>MAE</strong> @(run.Mae?.ToString("0.00") ?? "—") вызовов в час</p>
+        <h3>Ожидаемые вызовы по часам, все районы</h3>
+        <div class="chart scroll">
+            @foreach (var point in totals)
+            {
+                var height = (point.Total / max * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                <div class="chart-column">
+                    <div class="chart-track">
+                        <div class="chart-bar" style="height: @(height)%"></div>
+                        <span>@point.Total.ToString("0.0")</span>
+                    </div>
+                    <time datetime="@point.Hour.ToString("O")">@point.Hour.ToString("HH:mm")</time>
+                </div>
+            }
+        </div>
+        <div class="scroll"><table>
+            <thead><tr><th>Час UTC</th><th>Район</th><th>Ожидаемые вызовы</th><th>Нижняя оценка</th><th>Верхняя оценка</th></tr></thead>
+            <tbody>
+            @foreach (var point in Model.Points)
+            {
+                <tr><td>@point.ForecastAtUtc.ToString("dd.MM HH:mm")</td><td>@names[point.DistrictId]</td>
+                    <td>@point.PredictedCalls.ToString("0.00")</td><td>@point.LowerBound.ToString("0.00")</td>
+                    <td>@point.UpperBound.ToString("0.00")</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+    <section class="panel">
+        <h2>История прогнозов</h2>
+        <ul class="history">
+        @foreach (var item in Model.Runs)
+        {
+            <li><a asp-action="Index" asp-route-id="@item.Id">#@item.Id · @item.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</a>
+                <span>MAE @(item.Mae?.ToString("0.00") ?? "—")</span></li>
+        }
+        </ul>
+    </section>
+}
+else
+{
+    <section class="panel"><p>Сохранённых прогнозов пока нет.</p></section>
+}

@@ -1,1 +1,9 @@
 *.patch
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+**/bin/
+**/obj/
+src/Web/App_Data/
+.vs/

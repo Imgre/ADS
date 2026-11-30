@@ -16,9 +16,24 @@
 - Python + FastAPI — аналитический HTTP-сервис.
 - scikit-learn — прогноз вызовов; SciPy — алгоритм распределения бригад.
 
-## Запуск (целевая структура после создания проектов)
+## Запуск из Visual Studio
 
-Нужно запустить два процесса в отдельных терминалах.
+Откройте `ADS.sln` в Visual Studio 2026 с рабочей нагрузкой «Разработка ASP.NET и веб-приложений» и .NET 10 SDK. Стартовый проект — `Web`, созданный по шаблону ASP.NET Core MVC.
+
+Если в корне репозитория ещё нет настроенного окружения Python, один раз выполните в PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r analytics/requirements.txt
+```
+
+Выберите профиль **СППР (MVC + Python)** и нажмите **F5**. Откроется сайт `http://localhost:5272`, аналитический API будет доступен на `http://127.0.0.1:8000`. Если API уже запущен, профиль использует существующий процесс. Профиль **MVC (внешний Python API)** запускает только сайт.
+
+Если Visual Studio сообщит об ошибке восстановления пакетов, выполните `dotnet restore ADS.sln` из корня репозитория и повторите запуск.
+
+## Локальный запуск
+
+Нужны Python 3.10+ и .NET 10 SDK. Запускайте оба процесса из корня репозитория в отдельных терминалах.
 
 ### 1. Python API
 
@@ -28,7 +43,7 @@ python -m venv .venv
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r analytics/requirements.txt
-uvicorn app.main:app --app-dir analytics --reload --port 8000
+python -m uvicorn app.main:app --app-dir analytics --host 127.0.0.1 --port 8000
 ```
 
 Проверка: `http://localhost:8000/health`; документация API: `http://localhost:8000/docs`.
@@ -39,10 +54,19 @@ uvicorn app.main:app --app-dir analytics --reload --port 8000
 
 ```bash
 dotnet restore src/Web
-dotnet run --project src/Web
+dotnet run --project src/Web --no-launch-profile --urls http://localhost:5272
 ```
 
-Откройте локальный адрес, который напечатает `dotnet run`. База SQLite должна создаваться и заполняться демонстрационными данными автоматически при первом запуске.
+Откройте <http://localhost:5272>. База SQLite создаётся и заполняется демонстрационными данными автоматически при первом запуске. По умолчанию файл хранится в `src/Web/App_Data/dispatch.db`.
+
+Путь к базе, адрес Python API и таймаут настраиваются в `src/Web/appsettings.json` или через переменные окружения `Database__Path`, `AnalyticsApi__BaseUrl` и `AnalyticsApi__TimeoutSeconds`. Относительный путь к базе отсчитывается от корня веб-проекта.
+
+## Проверка
+
+- `python -m pytest -q analytics/tests` проверяет алгоритмы и HTTP-контракты.
+- `dotnet build src/Web` проверяет сборку сайта.
+- `python tests/smoke.py` после сборки проверяет сайт, Python API и сохранение данных на временной SQLite-базе.
+- На сайте создайте вызов, назначьте и освободите бригаду. Постройте прогноз, рассчитайте и примените план распределения. Перезапустите сайт и откройте сохранённые результаты. Остановите Python API и убедитесь, что дашборд открывается, а расчёт сообщает о недоступности сервиса.
 
 ## Разделение работы
 
