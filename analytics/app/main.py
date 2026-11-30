@@ -9,7 +9,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .forecasting import ForecastDataError, build_forecast
-from .schemas import ErrorResponse, ForecastRequest, ForecastResponse, HealthResponse
+from .optimization import OptimizationDataError, build_optimization
+from .schemas import (
+    ErrorResponse,
+    ForecastRequest,
+    ForecastResponse,
+    HealthResponse,
+    OptimizeRequest,
+    OptimizeResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +27,7 @@ app = FastAPI(
         "Учебный аналитический сервис СППР: прогнозирование нагрузки "
         "и рекомендации по размещению бригад."
     ),
-    version="0.2.0",
+    version="0.3.0",
 )
 
 
@@ -82,4 +90,38 @@ def create_forecast(request: ForecastRequest) -> ForecastResponse:
         raise HTTPException(
             status_code=500,
             detail="Forecast calculation failed",
+        ) from exc
+
+
+@app.post(
+    "/optimize",
+    response_model=OptimizeResponse,
+    response_model_by_alias=True,
+    tags=["Optimization"],
+    responses={
+        422: {
+            "model": ErrorResponse,
+            "description": "Invalid optimization data or request validation failed",
+        },
+        500: {
+            "model": ErrorResponse,
+            "description": "Unexpected optimization failure",
+        },
+    },
+)
+def optimize_crews(request: OptimizeRequest) -> OptimizeResponse:
+    """Calculate demand-proportional crew placement with minimum relocation.
+
+    The synchronous endpoint lets FastAPI run the SciPy assignment calculation
+    in its worker thread pool instead of blocking the async event loop.
+    """
+    try:
+        return build_optimization(request)
+    except OptimizationDataError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - convert unexpected failures to API errors
+        logger.exception("Unexpected error while optimizing crew placement")
+        raise HTTPException(
+            status_code=500,
+            detail="Optimization calculation failed",
         ) from exc
