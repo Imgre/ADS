@@ -1,0 +1,29 @@
+@model NycForecastResponse
+@{
+    ViewData["Title"] = "Прогноз Нью-Йорка";
+}
+<header class="page-head">
+    <h1>Прогноз Нью-Йорка</h1>
+    <a class="button secondary" asp-action="Index">К учебным прогнозам</a>
+</header>
+@if (Model is { } forecast)
+{
+    var districtNames = forecast.Districts.ToDictionary(district => district.DistrictId, district => district.Name);
+    <section class="panel">
+        <h2>Ожидаемые инциденты на @forecast.HorizonHours часов</h2>
+        <p>Источник данных — FDNY. Период обучения @forecast.TrainingStart.ToString("dd.MM.yyyy")–@forecast.TrainingEndExclusive.AddDays(-1).ToString("dd.MM.yyyy").</p>
+        <p><strong>MAE</strong> @forecast.Mae.ToString("0.00") инцидента в час на район</p>
+        <p class="muted">@forecast.ModelName · @forecast.TrainingSamples почасовых наблюдений · часы модели в @forecast.TimeZone</p>
+        <div class="scroll"><table>
+            <thead><tr><th>Час UTC</th><th>Район</th><th>Ожидаемые инциденты</th><th>Нижняя оценка</th><th>Верхняя оценка</th></tr></thead>
+            <tbody>
+            @foreach (var point in forecast.Items.OrderBy(point => point.ForecastAtUtc).ThenBy(point => point.DistrictId))
+            {
+                <tr><td>@point.ForecastAtUtc.ToString("dd.MM HH:mm")</td><td>@districtNames[point.DistrictId]</td>
+                    <td>@point.PredictedCalls.ToString("0.00")</td><td>@point.LowerBound.ToString("0.00")</td>
+                    <td>@point.UpperBound.ToString("0.00")</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+}

@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import AwareDatetime
+from sklearn.exceptions import InconsistentVersionWarning
 
 from .forecasting import ForecastDataError, build_forecast
+from .nyc import NycForecastResponse, forecast_nyc
 from .optimization import OptimizationDataError, build_optimization
 from .schemas import (
     ErrorResponse,
@@ -91,6 +96,27 @@ def create_forecast(request: ForecastRequest) -> ForecastResponse:
             status_code=500,
             detail="Forecast calculation failed",
         ) from exc
+
+
+@app.get(
+    "/forecast/nyc",
+    response_model=NycForecastResponse,
+    tags=["Forecasting"],
+    responses={
+        400: {"model": ErrorResponse, "description": "Forecast start must be a full UTC hour"},
+        503: {"model": ErrorResponse, "description": "The local NYC model must be trained"},
+    },
+)
+def create_nyc_forecast(
+    start_at_utc: Annotated[AwareDatetime | None, Query(alias="startAtUtc")] = None,
+) -> NycForecastResponse:
+    start = start_at_utc or datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    try:
+        return forecast_nyc(start)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (FileNotFoundError, InconsistentVersionWarning) as exc:
+        raise HTTPException(status_code=503, detail="Run python -m analytics.train_nyc to prepare the NYC model") from exc
 
 
 @app.post(

@@ -1,0 +1,85 @@
+@model OptimizationPage
+@{
+    ViewData["Title"] = "Распределение";
+    var names = Model.Districts.ToDictionary(district => district.Id, district => district.Name);
+    var selectedForecast = Model.RequestedForecastId ?? Model.Selected?.ForecastRunId ?? Model.Forecasts.FirstOrDefault()?.Id;
+}
+<header class="page-head"><h1>Распределение бригад</h1></header>
+<section class="panel">
+    @if (Model.Forecasts.Count == 0)
+    {
+        <p>Для расчёта нужен сохранённый прогноз.</p>
+        <a asp-controller="Forecast" asp-action="Index">Открыть прогноз</a>
+    }
+    else
+    {
+        <form asp-action="Calculate" method="post" class="inline">
+            <label for="forecastId">Прогноз</label>
+            <select id="forecastId" name="forecastId">
+                @foreach (var run in Model.Forecasts)
+                {
+                    <option value="@run.Id" selected="@(run.Id == selectedForecast)">#@run.Id · @run.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</option>
+                }
+            </select>
+            <button>Рассчитать распределение</button>
+        </form>
+    }
+</section>
+@if (Model.Selected is { } plan)
+{
+    <section class="panel">
+        <div class="page-head compact">
+            <div>
+                <h2>План #@plan.Id</h2>
+                <p class="muted">@plan.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") · <a asp-controller="Forecast" asp-action="Index" asp-route-id="@plan.ForecastRunId">Прогноз #@plan.ForecastRunId</a></p>
+            </div>
+            @if (plan.AppliedAtUtc is { } applied)
+            {
+                <p class="status Available">Применён @applied.ToString("dd.MM.yyyy HH:mm")</p>
+            }
+            else
+            {
+                <form asp-action="Apply" asp-route-id="@plan.Id" method="post"><button>Применить план</button></form>
+            }
+        </div>
+        <p>Суммарное оценочное время перемещения · <strong>@plan.TotalRelocationMinutes.ToString("0.##") мин</strong></p>
+        @if (Model.Lines.Count == 0)
+        {
+            <p>На момент расчёта свободных бригад не было.</p>
+        }
+        else
+        {
+            <div class="scroll"><table>
+                <thead><tr><th>Бригада</th><th>Исходный район</th><th>Целевой район</th><th>Время, мин</th></tr></thead>
+                <tbody>
+                @foreach (var line in Model.Lines)
+                {
+                    <tr><td>@line.CrewCode</td><td>@names[line.OriginDistrictId]</td><td>@names[line.TargetDistrictId]</td>
+                        <td>@line.EstimatedTravelMinutes.ToString("0.##")</td></tr>
+                }
+                </tbody>
+            </table></div>
+        }
+        <h3>Свободные бригады по районам</h3>
+        <div class="scroll"><table>
+            <thead><tr><th>Район</th><th>До перемещения</th><th>По плану</th></tr></thead>
+            <tbody>
+            @foreach (var district in Model.Districts)
+            {
+                <tr><td>@district.Name</td><td>@Model.Lines.Count(line => line.OriginDistrictId == district.Id)</td>
+                    <td>@Model.Lines.Count(line => line.TargetDistrictId == district.Id)</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+    <section class="panel">
+        <h2>История распределений</h2>
+        <ul class="history">
+        @foreach (var item in Model.Runs)
+        {
+            <li><a asp-action="Index" asp-route-id="@item.Id">#@item.Id · @item.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</a>
+                <span>@(item.AppliedAtUtc.HasValue ? "Применён" : "Рассчитан")</span></li>
+        }
+        </ul>
+    </section>
+}

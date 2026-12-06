@@ -1,0 +1,47 @@
+@model Dashboard
+@{
+    ViewData["Title"] = "Обстановка";
+}
+<header class="page-head">
+    <div><h1>Обстановка</h1><p class="muted">Районы, бригады и активные вызовы</p></div>
+    <a class="button" asp-controller="Calls" asp-action="Index" asp-fragment="new-call">Новый вызов</a>
+</header>
+<div class="metrics">
+    <div><span>Всего бригад</span><strong>@Model.Crews.Count</strong></div>
+    <div><span>Свободные бригады</span><strong>@Model.Crews.Count(crew => crew.Status == "Available")</strong></div>
+    <div><span>Активные вызовы</span><strong>@Model.ActiveCalls.Count</strong></div>
+</div>
+<section class="panel">
+    <h2>Бригады по районам</h2>
+    <div class="scroll"><table>
+        <thead><tr><th>Район</th><th>Свободны</th><th>Заняты</th><th>Недоступны</th></tr></thead>
+        <tbody>
+        @foreach (var district in Model.Districts)
+        {
+            var crews = Model.Crews.Where(crew => crew.DistrictId == district.Id).ToArray();
+            <tr><td>@district.Name</td><td>@crews.Count(c => c.Status == "Available")</td>
+                <td>@crews.Count(c => c.Status == "Busy")</td><td>@crews.Count(c => c.Status == "Offline")</td></tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Активные вызовы</h2>
+    @if (Model.ActiveCalls.Count == 0)
+    {
+        <p>Активных вызовов нет.</p>
+    }
+    else
+    {
+        <div class="scroll"><table>
+            <thead><tr><th>Вызов</th><th>Район</th><th>Приоритет</th><th>Статус</th><th>Бригада</th><th>Создан</th></tr></thead>
+            <tbody><partial name="_CallRows" model="Model.ActiveCalls" /></tbody>
+        </table></div>
+    }
+</section>
+<section class="panel split">
+    <div><h2><a asp-controller="Forecast" asp-action="Index">Прогноз</a></h2>
+        <p class="muted">Последний расчёт · @(Model.LastForecast?.ToString("dd.MM.yyyy HH:mm") ?? "пока нет")</p></div>
+    <div><h2><a asp-controller="Optimization" asp-action="Index">Распределение</a></h2>
+        <p class="muted">Последний план · @(Model.LastOptimization?.ToString("dd.MM.yyyy HH:mm") ?? "пока нет")</p></div>
+</section>

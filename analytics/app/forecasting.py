@@ -25,7 +25,7 @@ class ForecastDataError(ValueError):
     """Raised when a valid DTO does not contain usable hourly history."""
 
 
-def _build_features(timestamps: Sequence[datetime]) -> np.ndarray:
+def build_features(timestamps: Sequence[datetime]) -> np.ndarray:
     """Build the small, interpretable feature set fixed by the specification."""
     return np.asarray(
         [
@@ -44,6 +44,39 @@ def _new_model() -> RandomForestRegressor:
         random_state=42,
         n_jobs=1,
     )
+
+
+def fit_district(
+    features: np.ndarray, calls: np.ndarray, validation_size: int
+) -> tuple[RandomForestRegressor, np.ndarray]:
+    """Evaluate chronologically, then fit the estimator on all available hours."""
+    split = len(calls) - validation_size
+    if not 0 < split < len(calls):
+        raise ForecastDataError("Not enough hours for chronological validation")
+    evaluation_model = _new_model()
+    evaluation_model.fit(features[:split], calls[:split])
+    errors = np.abs(calls[split:] - evaluation_model.predict(features[split:]))
+    if not np.all(np.isfinite(errors)):
+        raise ForecastDataError("Model evaluation produced non-finite errors")
+    final_model = _new_model()
+    final_model.fit(features, calls)
+    return final_model, errors
+
+
+def forecast_items(
+    district_id: int,
+    timestamps: Sequence[datetime],
+    predictions: np.ndarray,
+    error_radius: float,
+) -> list[ForecastItem]:
+    points = []
+    for forecast_at, prediction in zip(timestamps, predictions, strict=True):
+        calls = max(0.0, float(prediction))
+        points.append(ForecastItem(
+            district_id=district_id, forecast_at_utc=forecast_at, predicted_calls=calls,
+            lower_bound=max(0.0, calls - error_radius), upper_bound=calls + error_radius,
+        ))
+    return points
 
 
 def _group_and_validate_history(
@@ -127,64 +160,21 @@ def build_forecast(request: ForecastRequest) -> ForecastResponse:
     district_history = _group_and_validate_history(request)
 
     all_absolute_errors: list[np.ndarray] = []
-    district_error_radii: dict[int, float] = {}
-    prepared_features: dict[int, np.ndarray] = {}
-
-    for district_id, (timestamps, actual_calls) in district_history.items():
-        features = _build_features(timestamps)
-        split_index = len(timestamps) - VALIDATION_HOURS
-        if split_index <= 0:
-            # The 45-day guard above should make this unreachable.
-            raise ForecastDataError(
-                f"Not enough training data for district {district_id}"
-            )
-
-        evaluation_model = _new_model()
-        evaluation_model.fit(features[:split_index], actual_calls[:split_index])
-        validation_predictions = evaluation_model.predict(features[split_index:])
-        absolute_errors = np.abs(
-            actual_calls[split_index:] - validation_predictions
-        )
-
-        if not np.all(np.isfinite(absolute_errors)):
-            raise ForecastDataError(
-                f"model evaluation produced non-finite errors for district {district_id}"
-            )
-
-        all_absolute_errors.append(absolute_errors)
-        district_error_radii[district_id] = float(
-            np.quantile(absolute_errors, INTERVAL_QUANTILE)
-        )
-        prepared_features[district_id] = features
-
     response_items: list[ForecastItem] = []
     forecast_timestamps = [
         request.start_at_utc + timedelta(hours=offset)
         for offset in range(request.horizon_hours)
     ]
-    forecast_features = _build_features(forecast_timestamps)
+    forecast_features = build_features(forecast_timestamps)
 
     for district in request.districts:
         district_id = district.district_id
-        _, actual_calls = district_history[district_id]
-        final_model = _new_model()
-        final_model.fit(prepared_features[district_id], actual_calls)
+        timestamps, actual_calls = district_history[district_id]
+        final_model, absolute_errors = fit_district(build_features(timestamps), actual_calls, VALIDATION_HOURS)
+        all_absolute_errors.append(absolute_errors)
         predictions = final_model.predict(forecast_features)
-        error_radius = district_error_radii[district_id]
-
-        for forecast_at, raw_prediction in zip(forecast_timestamps, predictions):
-            predicted_calls = max(0.0, float(raw_prediction))
-            lower_bound = max(0.0, predicted_calls - error_radius)
-            upper_bound = predicted_calls + error_radius
-            response_items.append(
-                ForecastItem(
-                    district_id=district_id,
-                    forecast_at_utc=forecast_at,
-                    predicted_calls=predicted_calls,
-                    lower_bound=lower_bound,
-                    upper_bound=upper_bound,
-                )
-            )
+        error_radius = float(np.quantile(absolute_errors, INTERVAL_QUANTILE))
+        response_items.extend(forecast_items(district_id, forecast_timestamps, predictions, error_radius))
 
     global_mae = float(np.mean(np.concatenate(all_absolute_errors)))
     training_samples = sum(len(calls) for _, calls in district_history.values())

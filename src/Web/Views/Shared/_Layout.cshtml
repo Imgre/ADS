@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Диспетчерская</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="top">
+        <nav class="frame" aria-label="Основная навигация">
+            <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark" aria-hidden="true">+</span> Диспетчерская</a>
+            <div class="nav-links">
+                @foreach (var tab in new[] { ("Home", "Обстановка"), ("Calls", "Вызовы"), ("Crews", "Бригады"), ("Forecast", "Прогноз"), ("Optimization", "Распределение") })
+                {
+                    var current = ViewContext.RouteData.Values["controller"]?.ToString() == tab.Item1;
+                    <a asp-controller="@tab.Item1" asp-action="Index" aria-current="@(current ? "page" : null)">@tab.Item2</a>
+                }
+            </div>
+        </nav>
+    </header>
+    <main class="frame content">
+        @if (TempData["Notice"] is string notice)
+        {
+            <p class="message success" role="status">@notice</p>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <p class="message error" role="alert">@error</p>
+        }
+        @RenderBody()
+    </main>
+    <footer class="frame footer">Учебный прототип. Время в таблицах указано в UTC.</footer>
+</body>
+</html>

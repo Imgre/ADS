@@ -182,17 +182,17 @@ ambulance-sppp/
 ```json
 {
   "algorithm": "Demand-proportional slots + Hungarian assignment",
-  "totalRelocationMinutes": 21.0,
+  "totalRelocationMinutes": 0.0,
   "assignments": [
     {
       "crewId": 11,
-      "targetDistrictId": 2,
-      "estimatedTravelMinutes": 12
+      "targetDistrictId": 1,
+      "estimatedTravelMinutes": 0
     },
     {
       "crewId": 12,
-      "targetDistrictId": 1,
-      "estimatedTravelMinutes": 9
+      "targetDistrictId": 2,
+      "estimatedTravelMinutes": 0
     }
   ],
   "districtCoverage": [

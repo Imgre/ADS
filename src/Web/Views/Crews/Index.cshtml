@@ -1,0 +1,59 @@
+@model CrewsPage
+@{
+    ViewData["Title"] = "Бригады";
+}
+<header class="page-head"><h1>Бригады</h1></header>
+<section class="panel">
+    <div class="scroll"><table>
+        <thead><tr><th>Бригада</th><th>Район</th><th>Статус</th><th>Изменить район или статус</th></tr></thead>
+        <tbody>
+        @foreach (var crew in Model.Crews)
+        {
+            <tr>
+                <td>@crew.Code</td><td>@crew.District</td><td><span class="status @crew.Status">@StatusText.Label(crew.Status)</span></td>
+                <td>
+                @if (crew.Status != "Busy")
+                {
+                    <form asp-action="Edit" asp-route-id="@crew.Id" method="post" class="inline">
+                        <select name="district" aria-label="Район бригады @crew.Code">
+                            @foreach (var district in Model.Districts)
+                            {
+                                <option value="@district.Id" selected="@(district.Id == crew.DistrictId)">@district.Name</option>
+                            }
+                        </select>
+                        <select name="status" aria-label="Статус бригады @crew.Code">
+                            <option value="Available" selected="@(crew.Status == "Available")">Свободна</option>
+                            <option value="Offline" selected="@(crew.Status == "Offline")">Недоступна</option>
+                        </select>
+                        <button class="secondary">Сохранить</button>
+                    </form>
+                }
+                else
+                {
+                    <span class="muted">Бригада на вызове</span>
+                }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Добавить бригаду</h2>
+    <form asp-action="Create" method="post" class="fields">
+        <label>Код<input name="code" maxlength="24" required /></label>
+        <label>Район
+            <select name="district" required>
+                <option value="">Выберите район</option>
+                @foreach (var district in Model.Districts)
+                {
+                    <option value="@district.Id">@district.Name</option>
+                }
+            </select>
+        </label>
+        <label>Статус
+            <select name="status"><option value="Available">Свободна</option><option value="Offline">Недоступна</option></select>
+        </label>
+        <button>Добавить бригаду</button>
+    </form>
+</section>

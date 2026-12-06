@@ -1,0 +1,12 @@
+@model IReadOnlyList<DispatchCall>
+@foreach (var call in Model)
+{
+    <tr>
+        <td>@call.Type <span class="muted">#@call.Id</span></td>
+        <td>@call.District</td>
+        <td>@call.Priority</td>
+        <td><span class="status @call.Status">@StatusText.Label(call.Status)</span></td>
+        <td>@(call.Crew ?? "—")</td>
+        <td>@call.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</td>
+    </tr>
+}

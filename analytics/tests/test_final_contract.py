@@ -62,7 +62,8 @@ def test_openapi_exposes_all_public_endpoints_and_current_version() -> None:
     assert response.status_code == 200
     spec = response.json()
     assert spec['info']['version'] == '0.3.0'
-    assert set(spec['paths']) == {'/health', '/forecast', '/optimize'}
+    assert set(spec['paths']) == {'/health', '/forecast', '/forecast/nyc', '/optimize'}
     assert set(spec['paths']['/health']) == {'get'}
     assert set(spec['paths']['/forecast']) == {'post'}
+    assert set(spec['paths']['/forecast/nyc']) == {'get'}
     assert set(spec['paths']['/optimize']) == {'post'}
