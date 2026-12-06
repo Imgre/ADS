@@ -179,7 +179,7 @@ def run():
             assert "Включение пользователя" in audit_page
             assert "Сброс пароля" in audit_page
             assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'auth.login.success'")[0][0] >= 2
-            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'admin.user.role_changed' AND Succeeded = 1")[0][0] == 2
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'admin.user.role_changed' AND Succeeded = 1")[0][0] == 1
             assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'admin.user.password_reset' AND Succeeded = 1")[0][0] == 1
             assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE Details LIKE '%Smoke-Managed-Password-2026!%' OR Details LIKE '%Smoke-Managed-Reset-2026!%'")[0][0] == 0
             audit_columns = {row[1] for row in auth_rows("PRAGMA table_info(SecurityAuditEvents)")}
@@ -254,6 +254,7 @@ def run():
                 SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
                 WHERE ur.UserId = ?
                 """, observer_id) == [("Dispatcher",)]
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'admin.user.role_changed' AND Succeeded = 1")[0][0] == 2
 
             assert rows("SELECT COUNT(*) FROM Districts") == [(4,)]
             assert rows("SELECT COUNT(*) FROM AmbulanceCrews") == [(7,)]
