@@ -92,6 +92,10 @@ def run():
             with closing(sqlite3.connect(db_path)) as db:
                 return db.execute(query, parameters).fetchall()
 
+        def auth_rows(query, *parameters):
+            with closing(sqlite3.connect(auth_db_path)) as db:
+                return db.execute(query, parameters).fetchall()
+
         env = dict(
             os.environ,
             Database__Path=str(db_path),
@@ -115,7 +119,72 @@ def run():
         with serve(web_command, WEB, web_url, env):
             anonymous_get, _, _ = create_browser(web_url)
             assert "Вход в систему" in anonymous_get("/")
+            failed_login_get, _, failed_login = create_browser(web_url)
+            failed_response = failed_login("admin", "Wrong-Password-For-Audit-2026!")
+            assert "Не удалось выполнить вход" in failed_response
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'auth.login.failure' AND Succeeded = 0")[0][0] == 1
+
             assert "Обстановка" in login("admin", "Smoke-Admin-Password-2026!")
+            users_page = get("/Admin/Users")
+            assert "Пользователи и роли" in users_page
+            assert "admin" in users_page and "dispatcher" in users_page and "observer" in users_page
+            assert "Журнал безопасности" in get("/Admin/Audit")
+            assert "Успешный вход" in get("/Admin/Audit")
+            assert "Неудачная попытка входа" in get("/Admin/Audit")
+            admin_user_id = auth_rows("""
+                SELECT u.Id FROM AspNetUsers u
+                JOIN AspNetUserRoles ur ON ur.UserId = u.Id
+                JOIN AspNetRoles r ON r.Id = ur.RoleId
+                WHERE u.UserName = 'admin' AND r.Name = 'Administrator'
+                """)[0][0]
+            self_disable_page = post(f"/Admin/Users/{admin_user_id}/Disable", "/Admin/Users")
+            assert "Нельзя отключить или разблокировать собственную учётную запись" in self_disable_page
+            self_role_page = post(f"/Admin/Users/{admin_user_id}/Role", "/Admin/Users", roleName="Dispatcher")
+            assert "Нельзя менять собственную роль" in self_role_page
+
+            created_user_page = post("/Admin/Users/Create", "/Admin/Users", **{
+                "username": "smoke-managed", "password": "Smoke-Managed-Password-2026!", "roleName": "Observer"})
+            assert "smoke-managed" in created_user_page
+            managed_user_id = auth_rows("SELECT Id FROM AspNetUsers WHERE UserName = ?", "smoke-managed")[0][0]
+            assert auth_rows("""
+                SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
+                WHERE ur.UserId = ?
+                """, managed_user_id) == [("Observer",)]
+
+            role_changed_page = post(f"/Admin/Users/{managed_user_id}/Role", "/Admin/Users", roleName="Dispatcher")
+            assert "роль пользователя smoke-managed изменена" in role_changed_page
+            assert auth_rows("""
+                SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
+                WHERE ur.UserId = ?
+                """, managed_user_id) == [("Dispatcher",)]
+
+            managed_get, _, managed_login = create_browser(web_url)
+            assert "Обстановка" in managed_login("smoke-managed", "Smoke-Managed-Password-2026!")
+            assert "Недостаточно прав" in managed_get("/Admin")
+            disabled_page = post(f"/Admin/Users/{managed_user_id}/Disable", "/Admin/Users")
+            assert "Учётная запись smoke-managed отключена" in disabled_page
+            assert "Вход в систему" in managed_get("/")
+            enabled_page = post(f"/Admin/Users/{managed_user_id}/Enable", "/Admin/Users")
+            assert "Учётная запись smoke-managed активирована" in enabled_page
+
+            reset_page = post(f"/Admin/Users/{managed_user_id}/ResetPassword", "/Admin/Users", **{
+                "newPassword": "Smoke-Managed-Reset-2026!"})
+            assert "Пароль пользователя smoke-managed изменён" in reset_page
+            managed_after_reset_get, _, managed_after_reset_login = create_browser(web_url)
+            assert "Обстановка" in managed_after_reset_login("smoke-managed", "Smoke-Managed-Reset-2026!")
+            audit_page = get("/Admin/Audit")
+            assert "Создание пользователя" in audit_page
+            assert "Изменение роли" in audit_page
+            assert "Отключение пользователя" in audit_page
+            assert "Включение пользователя" in audit_page
+            assert "Сброс пароля" in audit_page
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'auth.login.success'")[0][0] >= 2
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'admin.user.role_changed' AND Succeeded = 1")[0][0] == 2
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'admin.user.password_reset' AND Succeeded = 1")[0][0] == 1
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE Details LIKE '%Smoke-Managed-Password-2026!%' OR Details LIKE '%Smoke-Managed-Reset-2026!%'")[0][0] == 0
+            audit_columns = {row[1] for row in auth_rows("PRAGMA table_info(SecurityAuditEvents)")}
+            assert "Password" not in audit_columns and "Token" not in audit_columns
+
             overview = get("/")
             assert "Бригады по районам" in overview
             assert "Вызовы по дням" in overview
@@ -164,6 +233,9 @@ def run():
             assert "Недостаточно прав" in dispatcher_get("/Admin/Architecture")
             assert "Недостаточно прав" in dispatcher_get("/Admin/Architecture/Status")
             assert "Недостаточно прав" in dispatcher_get("/Admin/Database")
+            assert "Недостаточно прав" in dispatcher_get("/Admin/Users")
+            assert "Недостаточно прав" in dispatcher_get("/Admin/Audit")
+            assert auth_rows("SELECT COUNT(*) FROM SecurityAuditEvents WHERE EventType = 'auth.access_denied' AND Succeeded = 0")[0][0] >= 1
 
             observer_get, observer_post, observer_login = create_browser(web_url)
             assert "Обстановка" in observer_login("observer", "Smoke-Observer-Password-2026!")
@@ -173,6 +245,15 @@ def run():
                 "/Calls/Create", "/Calls", **{
                     "Input.Type": "Нельзя создать наблюдателю", "Input.Priority": 2, "Input.DistrictId": 1})
             assert rows("SELECT COUNT(*) FROM Calls WHERE CallType = 'Нельзя создать наблюдателю'") == [(0,)]
+
+            # A bootstrap account's role can be managed; startup must not silently restore its original role.
+            observer_id = auth_rows("SELECT Id FROM AspNetUsers WHERE UserName = 'observer'")[0][0]
+            bootstrap_role_change = post(f"/Admin/Users/{observer_id}/Role", "/Admin/Users", roleName="Dispatcher")
+            assert "роль пользователя observer изменена" in bootstrap_role_change
+            assert auth_rows("""
+                SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
+                WHERE ur.UserId = ?
+                """, observer_id) == [("Dispatcher",)]
 
             assert rows("SELECT COUNT(*) FROM Districts") == [(4,)]
             assert rows("SELECT COUNT(*) FROM AmbulanceCrews") == [(7,)]
@@ -235,6 +316,11 @@ def run():
                 """)
 
         with serve(web_command, WEB, web_url, env):
+            observer_id = auth_rows("SELECT Id FROM AspNetUsers WHERE UserName = 'observer'")[0][0]
+            assert auth_rows("""
+                SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
+                WHERE ur.UserId = ?
+                """, observer_id) == [("Dispatcher",)]
             assert "Прогноз #1" in get("/Forecast/Index/1")
             assert "Применён" in get("/Optimization/Index/2")
             assert rows("""

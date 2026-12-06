@@ -111,6 +111,10 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddScoped<IdentityDatabaseInitializer>();
+builder.Services.AddScoped<AuditLogService>();
+builder.Services.AddScoped<UserAdministrationService>();
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(5));
 builder.Services.AddHttpClient<AnalyticsApiClient>(client =>
 {
     var baseUrl = builder.Configuration["AnalyticsApi:BaseUrl"] ?? "http://127.0.0.1:8000";
@@ -163,6 +167,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<AccountSecurityMiddleware>();
 app.UseAuthorization();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 app.Run();

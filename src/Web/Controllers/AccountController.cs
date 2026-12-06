@@ -3,11 +3,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Web.Models;
+using Web.Security;
+using Web.Services;
 
 namespace Web.Controllers;
 
 public sealed class AccountController(
     SignInManager<IdentityUser> signInManager,
+    UserManager<IdentityUser> userManager,
+    AuditLogService auditLog,
     ILogger<AccountController> logger) : Controller
 {
     [AllowAnonymous]
@@ -37,11 +41,19 @@ public sealed class AccountController(
 
         if (result.Succeeded)
         {
+            var signedInUser = await userManager.FindByNameAsync(page.Input.Username);
+            await auditLog.RecordAsync(HttpContext, AuditEventTypes.LoginSucceeded,
+                actorUserId: signedInUser?.Id, actorUsername: signedInUser?.UserName,
+                cancellationToken: cancellationToken);
             logger.LogInformation("User {Username} signed in from {RemoteAddress}.",
                 page.Input.Username, HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
             return RedirectToLocal(page.ReturnUrl);
         }
 
+        await auditLog.RecordAsync(HttpContext, AuditEventTypes.LoginFailed, succeeded: false,
+            targetUsername: page.Input.Username,
+            details: result.IsLockedOut ? "account_locked" : "invalid_credentials",
+            cancellationToken: cancellationToken);
         if (result.IsLockedOut)
         {
             logger.LogWarning("Sign-in locked out for user {Username} from {RemoteAddress}.",
@@ -63,14 +75,21 @@ public sealed class AccountController(
     public async Task<IActionResult> Logout()
     {
         var username = User.Identity?.Name ?? "unknown";
+        await auditLog.RecordAsync(HttpContext, AuditEventTypes.Logout,
+            actorUserId: User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+            actorUsername: username);
         await signInManager.SignOutAsync();
         logger.LogInformation("User {Username} signed out.", username);
         return RedirectToAction(nameof(Login));
     }
 
-    [AllowAnonymous]
     [HttpGet]
-    public IActionResult AccessDenied() => View();
+    public async Task<IActionResult> AccessDenied(CancellationToken cancellationToken)
+    {
+        await auditLog.RecordAsync(HttpContext, AuditEventTypes.AccessDenied, succeeded: false,
+            details: "forbidden_route", cancellationToken: cancellationToken);
+        return View();
+    }
 
     private IActionResult RedirectToLocal(string? returnUrl)
     {

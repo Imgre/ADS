@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Web.Data;
+using Web.Models;
 using Web.Security;
 using Web.Services;
 
@@ -11,6 +12,8 @@ namespace Web.Controllers;
 public sealed class AdminController(
     DatabaseExplorerService explorer,
     ArchitectureStatusService architectureStatus,
+    UserAdministrationService userAdministration,
+    AuditLogService auditLog,
     ILogger<AdminController> logger) : Controller
 {
     [HttpGet("")]
@@ -63,6 +66,88 @@ public sealed class AdminController(
         {
             return NotFound();
         }
+    }
+
+
+    [HttpGet("Users")]
+    public async Task<IActionResult> Users(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return View(await userAdministration.GetPageAsync(userId, cancellationToken));
+    }
+
+    [HttpPost("Users/Create")]
+    public async Task<IActionResult> CreateUser(
+        CreateManagedUserInput input,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Проверьте имя пользователя и требования к начальному паролю.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        var result = await userAdministration.CreateAsync(
+            input.Username, input.Password, input.RoleName, HttpContext, cancellationToken);
+        SetActionFeedback(result);
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpPost("Users/{id}/Role")]
+    public async Task<IActionResult> ChangeUserRole(string id, string roleName, CancellationToken cancellationToken)
+    {
+        var result = await userAdministration.ChangeRoleAsync(id, roleName, HttpContext, cancellationToken);
+        SetActionFeedback(result);
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpPost("Users/{id}/Disable")]
+    public async Task<IActionResult> DisableUser(string id, CancellationToken cancellationToken)
+    {
+        var result = await userAdministration.SetEnabledAsync(id, false, HttpContext, cancellationToken);
+        SetActionFeedback(result);
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpPost("Users/{id}/Enable")]
+    public async Task<IActionResult> EnableUser(string id, CancellationToken cancellationToken)
+    {
+        var result = await userAdministration.SetEnabledAsync(id, true, HttpContext, cancellationToken);
+        SetActionFeedback(result);
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpPost("Users/{id}/ResetPassword")]
+    public async Task<IActionResult> ResetUserPassword(
+        string id,
+        string newPassword,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(newPassword) || newPassword.Length is < 12 or > 256)
+        {
+            TempData["Error"] = "Новый пароль должен содержать от 12 до 256 символов.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        var result = await userAdministration.ResetPasswordAsync(id, newPassword, HttpContext, cancellationToken);
+        SetActionFeedback(result);
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpGet("Audit")]
+    public async Task<IActionResult> Audit(
+        string? eventType,
+        string? search,
+        int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await auditLog.GetPageAsync(eventType, search, page, cancellationToken);
+        return View(result);
+    }
+
+    private void SetActionFeedback(AdminActionResult result)
+    {
+        TempData[result.Succeeded ? "Notice" : "Error"] = result.Message;
     }
 
     [HttpGet("Database/{table}")]
