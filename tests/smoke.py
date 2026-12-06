@@ -152,7 +152,7 @@ def run():
                 """, managed_user_id) == [("Observer",)]
 
             role_changed_page = post(f"/Admin/Users/{managed_user_id}/Role", "/Admin/Users", roleName="Dispatcher")
-            assert "роль пользователя smoke-managed изменена" in role_changed_page
+            assert "Роль пользователя smoke-managed изменена" in role_changed_page
             assert auth_rows("""
                 SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
                 WHERE ur.UserId = ?
@@ -249,7 +249,7 @@ def run():
             # A bootstrap account's role can be managed; startup must not silently restore its original role.
             observer_id = auth_rows("SELECT Id FROM AspNetUsers WHERE UserName = 'observer'")[0][0]
             bootstrap_role_change = post(f"/Admin/Users/{observer_id}/Role", "/Admin/Users", roleName="Dispatcher")
-            assert "роль пользователя observer изменена" in bootstrap_role_change
+            assert "Роль пользователя observer изменена" in bootstrap_role_change
             assert auth_rows("""
                 SELECT r.Name FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id = ur.RoleId
                 WHERE ur.UserId = ?
