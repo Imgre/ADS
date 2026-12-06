@@ -1,0 +1,20 @@
+@model IReadOnlyList<Web.Models.DatabaseTableSummary>
+@{
+    ViewData["Title"] = "Database Explorer";
+}
+<header class="page-head">
+    <div><p class="eyebrow">DATA LAYER</p><h1>Database Explorer</h1><p class="muted">Доступны только бизнес-таблицы приложения.</p></div>
+    <a class="button secondary" asp-action="Index">Обзор БД</a>
+</header>
+<section class="panel">
+    <div class="table-catalog">
+        @foreach (var table in Model)
+        {
+            <a class="table-card" asp-action="Table" asp-route-table="@table.Name">
+                <div class="table-card-top"><code>@table.Name</code><span class="status">@table.RowCount.ToString("N0") записей</span></div>
+                <p>@table.Description</p>
+                <div class="table-card-meta"><span>@table.ColumnCount столбцов</span><span>@table.PrimaryKeyCount PK</span><span>@table.ForeignKeyCount FK</span><span>@table.IndexCount индексов</span></div>
+            </a>
+        }
+    </div>
+</section>

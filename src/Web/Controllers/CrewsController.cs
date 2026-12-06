@@ -8,6 +8,7 @@ public sealed class CrewsController(DispatchRepository dispatch) : Controller
 {
     public IActionResult Index() => View(new CrewsPage(dispatch.Crews(), dispatch.Districts()));
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public IActionResult Create(string? code, int district, string status)
     {
@@ -20,6 +21,7 @@ public sealed class CrewsController(DispatchRepository dispatch) : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public IActionResult Edit(int id, int district, string status)
     {

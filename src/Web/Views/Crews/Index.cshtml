@@ -12,6 +12,8 @@
             <tr>
                 <td>@crew.Code</td><td>@crew.District</td><td><span class="status @crew.Status">@StatusText.Label(crew.Status)</span></td>
                 <td>
+                @if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator"))
+                {
                 @if (crew.Status != "Busy")
                 {
                     <form asp-action="Edit" asp-route-id="@crew.Id" method="post" class="inline">
@@ -32,12 +34,19 @@
                 {
                     <span class="muted">Бригада на вызове</span>
                 }
+                }
+                else
+                {
+                    <span class="muted">Только просмотр</span>
+                }
                 </td>
             </tr>
         }
         </tbody>
     </table></div>
 </section>
+@if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator"))
+{
 <section class="panel">
     <h2>Добавить бригаду</h2>
     <form asp-action="Create" method="post" class="fields">
@@ -57,3 +66,4 @@
         <button>Добавить бригаду</button>
     </form>
 </section>
+}

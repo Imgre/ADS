@@ -10,7 +10,7 @@ from analytics.app.main import app
 from analytics.examples.generate_forecast_request import build_forecast_payload
 
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Analytics-Api-Key": "test-key-" + ("x" * 48)})
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 

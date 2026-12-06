@@ -1,0 +1,119 @@
+@model Web.Models.DatabaseTablePage
+@{
+    ViewData["Title"] = Model.Details.Name;
+    string PageUrl(int page) => Url.Action("Table", "Admin", new { table = Model.Details.Name, page, query = Model.Query, sort = Model.SortColumn, descending = Model.SortDescending }) ?? "#";
+}
+<header class="page-head">
+    <div><p class="eyebrow"><a asp-action="Database">DATABASE EXPLORER</a> / TABLE</p><h1>@Model.Details.Name</h1><p class="muted">@Model.Details.Description</p></div>
+    <a class="button secondary" asp-action="Database">К списку таблиц</a>
+</header>
+<section class="panel">
+    <div class="page-head compact"><div><h2>Структура таблицы</h2><p class="muted">@Model.Details.Columns.Count столбцов · @Model.TotalRows.ToString("N0") записей</p></div></div>
+    <div class="scroll"><table class="schema-table">
+        <thead><tr><th>Столбец</th><th>Тип</th><th>NULL</th><th>Ключ</th><th>Значение по умолчанию</th></tr></thead>
+        <tbody>
+        @foreach (var column in Model.Details.Columns)
+        {
+            <tr>
+                <td><code>@column.Name</code></td><td>@(string.IsNullOrWhiteSpace(column.DataType) ? "—" : column.DataType)</td>
+                <td>@(column.IsNotNull ? "NOT NULL" : "Да")</td>
+                <td>@(column.IsPrimaryKey ? $"PK · {column.PrimaryKeyOrder}" : "—")</td>
+                <td>@(column.DefaultValue ?? "—")</td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <div class="page-head compact"><div><h2>Связи</h2><p class="muted">Внешние ключи текущей таблицы.</p></div></div>
+    @if (Model.Details.ForeignKeys.Count == 0)
+    {
+        <p class="muted">Таблица не содержит внешних ключей.</p>
+    }
+    else
+    {
+        <div class="relation-list">
+        @foreach (var foreignKey in Model.Details.ForeignKeys)
+        {
+            <div class="relation-row">
+                <span><code>@Model.Details.Name.@foreignKey.FromColumn</code></span>
+                <span class="relation-arrow">→</span>
+                <a asp-action="Table" asp-route-table="@foreignKey.ReferencedTable"><code>@foreignKey.ReferencedTable.@foreignKey.ToColumn</code></a>
+                <small class="muted">UPDATE @foreignKey.OnUpdate · DELETE @foreignKey.OnDelete</small>
+            </div>
+        }
+        </div>
+    }
+</section>
+<section class="panel">
+    <div class="page-head compact"><div><h2>Индексы и уникальные ограничения</h2><p class="muted">Метаданные индексов SQLite, включая автоматически созданные.</p></div></div>
+    @if (Model.Details.Indices.Count == 0)
+    {
+        <p class="muted">Индексы не обнаружены.</p>
+    }
+    else
+    {
+        <div class="scroll"><table>
+            <thead><tr><th>Индекс</th><th>Уникальный</th><th>Источник</th><th>Частичный</th><th>Столбцы</th></tr></thead>
+            <tbody>
+            @foreach (var index in Model.Details.Indices)
+            {
+                <tr><td><code>@index.Name</code></td><td>@(index.IsUnique ? "Да" : "Нет")</td><td>@index.Origin</td><td>@(index.IsPartial ? "Да" : "Нет")</td><td>@string.Join(", ", index.Columns)</td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</section>
+<section class="panel">
+    <div class="page-head compact"><div><h2>Записи</h2><p class="muted">Только чтение · страница @Model.Page из @Model.TotalPages</p></div></div>
+    <form method="get" asp-action="Table" asp-route-table="@Model.Details.Name" class="explorer-filters">
+        <label>Поиск по значениям<input type="search" name="query" value="@Model.Query" maxlength="100" placeholder="Введите фрагмент значения" /></label>
+        <label>Сортировка
+            <select name="sort">
+                @foreach (var column in Model.Details.Columns)
+                {
+                    <option value="@column.Name" selected="@(Model.SortColumn == column.Name)">@column.Name</option>
+                }
+            </select>
+        </label>
+        <label>Порядок
+            <select name="descending"><option value="false" selected="@(!Model.SortDescending)">По возрастанию</option><option value="true" selected="@Model.SortDescending">По убыванию</option></select>
+        </label>
+        <button type="submit">Применить</button>
+    </form>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="muted">Записи не найдены.</p>
+    }
+    else
+    {
+        <div class="scroll"><table class="data-table">
+            <thead><tr>@foreach (var column in Model.Details.Columns) { <th>@column.Name</th> }<th></th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                var recordRoute = new Dictionary<string, object?> { ["table"] = Model.Details.Name };
+                foreach (var keyColumn in Model.Details.Columns.Where(column => column.IsPrimaryKey))
+                {
+                    recordRoute[$"pk_{keyColumn.Name}"] = row[keyColumn.Name];
+                }
+                <tr>
+                @foreach (var column in Model.Details.Columns)
+                {
+                    var value = row[column.Name];
+                    <td title="@value">@value</td>
+                }
+                <td><a href="@Url.Action("Record", "Admin", recordRoute)">Открыть</a></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+    <nav class="pagination explorer-pagination" aria-label="Страницы таблицы">
+        <span>Показано @Model.Rows.Count из @Model.TotalRows.ToString("N0")</span>
+        <div class="inline">
+            @if (Model.Page > 1) { <a class="button secondary" href="@PageUrl(Model.Page - 1)">Назад</a> }
+            @if (Model.Page < Model.TotalPages) { <a class="button secondary" href="@PageUrl(Model.Page + 1)">Далее</a> }
+        </div>
+    </nav>
+</section>

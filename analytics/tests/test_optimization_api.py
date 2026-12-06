@@ -8,7 +8,7 @@ from analytics.app.main import app
 from analytics.app.optimization import ALGORITHM_NAME
 
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Analytics-Api-Key": "test-key-" + ("x" * 48)})
 
 
 def make_optimization_payload() -> dict:

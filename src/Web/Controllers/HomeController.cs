@@ -9,6 +9,7 @@ public sealed class HomeController(DispatchRepository dispatch, AnalyticsReposit
     public IActionResult Index() => View(new Dashboard(dispatch.Districts(), dispatch.Crews(), dispatch.Calls(null, true),
         analytics.Forecasts().FirstOrDefault()?.CreatedAtUtc, analytics.Plans().FirstOrDefault()?.CreatedAtUtc));
 
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     public IActionResult Error()
     {
         Response.StatusCode = 500;

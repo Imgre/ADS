@@ -8,6 +8,7 @@ public sealed class CallsController(DispatchRepository dispatch) : Controller
 {
     public IActionResult Index(string? status, int page = 1) => View(BuildPage(status, new(), page));
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public IActionResult Create([Bind(Prefix = "Input")] NewCall input)
     {
@@ -23,6 +24,7 @@ public sealed class CallsController(DispatchRepository dispatch) : Controller
         return View(nameof(Index), BuildPage(null, input, 1));
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public IActionResult Assign(long id, int crewId)
     {
@@ -33,6 +35,7 @@ public sealed class CallsController(DispatchRepository dispatch) : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public IActionResult Complete(long id)
     {

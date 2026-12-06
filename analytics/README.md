@@ -65,7 +65,11 @@ python -m compileall -q analytics/app analytics/tests analytics/examples
 
 ## Запуск API
 
+Операционные endpoint `/forecast`, `/forecast/nyc` и `/optimize` требуют внутренний заголовок `X-Analytics-Api-Key`. Задайте случайный секрет длиной не менее 32 байт в окружении:
+
 ```bash
+export ANALYTICS_API_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+export ANALYTICS_ENVIRONMENT=Development
 python -m uvicorn app.main:app \
   --app-dir analytics \
   --reload \
@@ -73,12 +77,14 @@ python -m uvicorn app.main:app \
   --port 8000
 ```
 
+ASP.NET Core должен использовать то же значение через `AnalyticsApi__ApiKey`. Не передавайте API-ключ в URL или query string. `/health` оставлен без ключа для локальной проверки liveness. В Production установите `ANALYTICS_ENVIRONMENT=Production`: Swagger, ReDoc и OpenAPI JSON тогда отключаются.
+
 После запуска доступны:
 
 - Health check: <http://127.0.0.1:8000/health>
-- Swagger UI: <http://127.0.0.1:8000/docs>
-- ReDoc: <http://127.0.0.1:8000/redoc>
-- OpenAPI JSON: <http://127.0.0.1:8000/openapi.json>
+- Swagger UI: <http://127.0.0.1:8000/docs> (только Development)
+- ReDoc: <http://127.0.0.1:8000/redoc> (только Development)
+- OpenAPI JSON: <http://127.0.0.1:8000/openapi.json> (только Development)
 
 ## HTTP-контракты
 

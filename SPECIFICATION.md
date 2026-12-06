@@ -62,6 +62,8 @@ ambulance-sppp/
 - Время перемещения — минуты, число `double`.
 - Python API не обращается к SQLite напрямую.
 - .NET является источником истины для справочников и истории вызовов.
+- Операционные endpoints Python (`/forecast`, `/forecast/nyc`, `/optimize`) требуют внутренний заголовок `X-Analytics-Api-Key`; секрет передаётся только в конфигурации окружения и не включается в URL.
+- `/health` остаётся локальной проверкой liveness без секретного заголовка.
 
 ### 2.1. `GET /health`
 
@@ -219,22 +221,28 @@ ambulance-sppp/
 
 ### 2.4. Настройки .NET-клиента
 
-В `appsettings.json`:
+В `appsettings.json` задаются несекретные параметры:
 
 ```json
 {
   "AnalyticsApi": {
-    "BaseUrl": "http://localhost:8000",
+    "BaseUrl": "http://127.0.0.1:8000",
     "TimeoutSeconds": 30
   }
 }
 ```
+
+Секрет `AnalyticsApi__ApiKey` передаётся через переменную окружения (минимум 32 байта) и отправляется клиентом в заголовке `X-Analytics-Api-Key`. Python получает то же значение через `ANALYTICS_API_KEY`. В рабочем окружении BaseUrl должен оставаться loopback-адресом, а сам API не должен публиковаться напрямую.
 
 `AnalyticsApiClient` должен реализовать методы `GetHealthAsync`, `CreateForecastAsync` и `OptimizeAsync`. Не размещать HTTP-логику в контроллерах.
 
 ---
 
 ## 3. Схема SQLite
+
+Бизнес-данные хранятся в `dispatch.db` и управляются через ADO.NET. Учётные записи ASP.NET Core Identity размещаются отдельно в `App_Data/auth.db`, поэтому EF Core не изменяет существующую схему диспетчерской БД. Database Explorer использует SQLite ReadOnly-соединение и allowlist из девяти бизнес-таблиц; произвольные SQL-команды и запись через explorer запрещены.
+
+Доступ к MVC по умолчанию требует аутентификации. Роли `Observer`, `Dispatcher` и `Administrator` разделяют просмотр, диспетчерские операции и администрирование. Начальная учётная запись администратора создаётся из переменных окружения `BootstrapUsers__Admin__Username` и `BootstrapUsers__Admin__Password` при первом запуске пустой базы аутентификации. Пароль не хранится в репозитории.
 
 Имена таблиц и полей ниже — согласованный контракт. Дополнительные поля можно добавлять, но нельзя переименовывать существующие поля без согласования с обоими разработчиками.
 
@@ -602,3 +610,11 @@ httpx
 ```
 
 Для защиты лучше зафиксировать проверенные версии зависимостей после первого успешного запуска (`pip freeze` или точные версии в `requirements.txt`). Не обновлять библиотеки в последний момент перед демонстрацией.
+
+## 12. Административная зона (EXT-01)
+
+ASP.NET Core защищает все MVC-маршруты fallback-политикой аутентификации. Роли `Observer`, `Dispatcher` и `Administrator` хранятся через ASP.NET Core Identity в отдельной SQLite-базе `App_Data/auth.db`; основная диспетчерская схема `dispatch.db` остаётся под управлением ADO.NET. Первоначальные учётные записи создаются из локальных параметров `BootstrapUsers__...`, а не из исходного кода.
+
+`/Admin` и `/Admin/Database` доступны только роли `Administrator`. Database Explorer показывает разрешённые бизнес-таблицы `Districts`, `AmbulanceCrews`, `Calls`, `CallAssignments`, `DistrictTravelTimes`, `ForecastRuns`, `ForecastDetails`, `OptimizationRuns` и `OptimizationResults`. Он поддерживает просмотр структуры, PK/FK, индексов, записей, просмотр отдельной записи (в том числе с составным ключом), поиск, сортировку и пагинацию. Чтение выполняется соединением SQLite в режиме `ReadOnly`, пользовательский SQL не принимается, CRUD в Explorer отсутствует.
+
+Внутренние методы аналитического API требуют `X-Analytics-Api-Key` длиной не менее 32 байт; `/health` остаётся локальной проверкой liveness. ASP.NET Core принимает `AnalyticsApi:BaseUrl` только на loopback HTTP-адрес. В production Swagger/OpenAPI отключён. Для разработки используются `.env.local` и `scripts/run-dev.sh`; не публикуйте API/SQLite напрямую и не открывайте приложение в LAN без отдельной настройки VPN/reverse proxy/firewall.

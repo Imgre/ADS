@@ -25,7 +25,7 @@ def test_trained_nyc_model_serves_all_boroughs_at_utc_hours(tmp_path, monkeypatc
     assert metrics["holdout_samples"] == 7 * 24 * 5
 
     monkeypatch.setattr(main, "forecast_nyc", partial(forecast_nyc, path=model))
-    client = TestClient(main.app)
+    client = TestClient(main.app, headers={"X-Analytics-Api-Key": "test-key-" + ("x" * 48)})
     response = client.get("/forecast/nyc", params={"startAtUtc": "2026-04-01T04:00:00Z"})
     assert response.status_code == 200, response.text
     result = response.json()
@@ -39,4 +39,4 @@ def test_trained_nyc_model_serves_all_boroughs_at_utc_hours(tmp_path, monkeypatc
 
 def test_nyc_endpoint_reports_missing_model(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "forecast_nyc", partial(forecast_nyc, path=tmp_path / "missing.joblib"))
-    assert TestClient(main.app).get("/forecast/nyc").status_code == 503
+    assert TestClient(main.app, headers={"X-Analytics-Api-Key": "test-key-" + ("x" * 48)}).get("/forecast/nyc").status_code == 503

@@ -72,3 +72,50 @@ form.inline + .scroll, .pagination, .chart + .scroll { margin-top: 1rem; }
 .history { list-style: none; margin: 0; padding: 0; }
 .history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem; padding: .45rem 0; border-top: 1px solid var(--line); }
 .footer { padding-bottom: 1.5rem; font-size: .9rem; }
+
+/* Authentication and administrative area */
+.eyebrow { color: #647988; font-size: .75rem; font-weight: 800; letter-spacing: .12em; margin-bottom: .35rem; }
+.auth-shell { min-height: 62vh; display: grid; place-items: center; }
+.auth-card { width: min(100%, 440px); background: white; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(22px, 5vw, 38px); box-shadow: 0 16px 48px rgba(19,45,61,.08); }
+.auth-card h1 { margin-bottom: .5rem; }
+.auth-form { margin-top: 1.5rem; max-width: none; }
+.auth-form label { font-weight: 650; }
+.auth-form input:not([type=checkbox]) { width: 100%; }
+.checkbox-label { display: flex !important; grid-template-columns: auto 1fr; align-items: center; font-weight: 450 !important; }
+.checkbox-label input { width: 1rem; height: 1rem; }
+.access-denied { max-width: 700px; margin-inline: auto; display: grid; gap: .75rem; }
+.metric-text { font-size: 1.5rem !important; }
+.admin-metrics small { display: block; color: var(--muted); margin-top: .25rem; }
+.admin-note { border-left: 4px solid #138575; }
+.admin-note p { max-width: 80ch; }
+.table-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: .8rem; }
+.table-card { display: block; border: 1px solid var(--line); border-radius: .7rem; padding: 1rem; background: #fbfdfd; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s, box-shadow .15s; }
+.table-card:hover { border-color: #87bcb3; box-shadow: 0 8px 24px rgba(19,45,61,.07); transform: translateY(-1px); }
+.table-card-top, .table-card-meta { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.table-card p { color: var(--muted); min-height: 3rem; margin-block: .75rem; }
+.table-card-meta { justify-content: flex-start; color: var(--muted); font-size: .84rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+.table-card code, td code, .relation-row code { font-size: .9em; font-weight: 650; }
+.explorer-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-block: .8rem 1rem; }
+.explorer-filters label { display: grid; gap: .25rem; min-width: 150px; color: var(--muted); font-size: .9rem; }
+.explorer-filters label:first-child { flex: 1 1 260px; }
+.explorer-filters input, .explorer-filters select { width: 100%; }
+.schema-table th, .schema-table td { white-space: nowrap; }
+.data-table { min-width: 700px; font-size: .9rem; }
+.data-table td { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relation-list { display: grid; gap: .55rem; }
+.relation-row { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .65rem .8rem; background: #f5f8f9; border-radius: .45rem; }
+.relation-arrow { color: var(--accent); font-weight: 800; }
+.relation-row small { margin-left: auto; }
+.explorer-pagination { justify-content: space-between; align-items: center; }
+.account-links { display: flex; align-items: center; gap: .8rem; }
+.account-links form { margin: 0; }
+.account-name { color: #c5d8e0; font-size: .88rem; }
+.nav-links .admin-link { border: 1px solid #547483; }
+@media (max-width: 720px) {
+    .top nav { align-items: flex-start; }
+    .nav-links { width: 100%; }
+    .account-links { margin-left: auto; }
+    .relation-row small { width: 100%; margin-left: 0; }
+}
+
+.record-value { overflow-wrap: anywhere; max-width: 46rem; }

@@ -10,3 +10,6 @@ analytics/artifacts/*
 !analytics/artifacts/nyc_random_forest.joblib
 !analytics/artifacts/nyc_metrics.json
 .vs/
+
+# Local secrets and development configuration
+.env.local

@@ -11,7 +11,7 @@
         <p>Для расчёта нужен сохранённый прогноз.</p>
         <a asp-controller="Forecast" asp-action="Index">Открыть прогноз</a>
     }
-    else
+    else if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator"))
     {
         <form asp-action="Calculate" method="post" class="inline">
             <label for="forecastId">Прогноз</label>
@@ -23,6 +23,10 @@
             </select>
             <button>Рассчитать распределение</button>
         </form>
+    }
+    else
+    {
+        <p class="muted">Режим просмотра: расчёт доступен диспетчеру.</p>
     }
 </section>
 @if (Model.Selected is { } plan)
@@ -37,9 +41,13 @@
             {
                 <p class="status Available">Применён @applied.ToString("dd.MM.yyyy HH:mm")</p>
             }
-            else
+            else if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator"))
             {
                 <form asp-action="Apply" asp-route-id="@plan.Id" method="post"><button>Применить план</button></form>
+            }
+            else
+            {
+                <span class="muted">Ожидает применения диспетчером</span>
             }
         </div>
         <p>Суммарное оценочное время перемещения · <strong>@plan.TotalRelocationMinutes.ToString("0.##") мин</strong></p>

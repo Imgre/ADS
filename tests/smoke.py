@@ -53,11 +53,7 @@ def serve(args, directory, url, env=None):
                     process.wait(timeout=10)
 
 
-def run():
-    api_port, web_port = port(), port()
-    while web_port == api_port:
-        web_port = port()
-    api_url, web_url = (f"http://127.0.0.1:{selected}" for selected in (api_port, web_port))
+def create_browser(web_url):
     browser = build_opener(HTTPCookieProcessor(CookieJar()))
 
     def get(path):
@@ -73,19 +69,72 @@ def run():
         with browser.open(web_url + path, data=data, timeout=40) as response:
             return unescape(response.read().decode("utf-8"))
 
+    def login(username, password):
+        return post("/Account/Login", "/Account/Login",
+                    **{"Input.Username": username, "Input.Password": password})
+
+    return get, post, login
+
+
+def run():
+    api_port, web_port = port(), port()
+    while web_port == api_port:
+        web_port = port()
+    api_url, web_url = (f"http://127.0.0.1:{selected}" for selected in (api_port, web_port))
+
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "smoke.db"
+        auth_db_path = Path(temporary) / "auth.db"
+        api_key = "smoke-test-" + ("x" * 48)
 
         def rows(query, *parameters):
             with closing(sqlite3.connect(db_path)) as db:
                 return db.execute(query, parameters).fetchall()
 
-        env = dict(os.environ, Database__Path=str(db_path), AnalyticsApi__BaseUrl=api_url)
+        env = dict(
+            os.environ,
+            Database__Path=str(db_path),
+            Authentication__DatabasePath=str(auth_db_path),
+            AnalyticsApi__BaseUrl=api_url,
+            AnalyticsApi__ApiKey=api_key,
+            ANALYTICS_API_KEY=api_key,
+            ANALYTICS_ENVIRONMENT="Development",
+            BootstrapUsers__Admin__Username="admin",
+            BootstrapUsers__Admin__Password="Smoke-Admin-Password-2026!",
+            BootstrapUsers__Dispatcher__Username="dispatcher",
+            BootstrapUsers__Dispatcher__Password="Smoke-Dispatcher-Password-2026!",
+            BootstrapUsers__Observer__Username="observer",
+            BootstrapUsers__Observer__Password="Smoke-Observer-Password-2026!",
+            ASPNETCORE_ENVIRONMENT="Development",
+        )
         web_command = ["dotnet", str(DLL), "--urls", web_url]
         api_command = [sys.executable, "-B", "-m", "uvicorn", "app.main:app", "--app-dir", "analytics",
                        "--host", "127.0.0.1", "--port", str(api_port)]
+        get, post, login = create_browser(web_url)
         with serve(web_command, WEB, web_url, env):
-            assert "Обстановка" in get("/")
+            anonymous_get, _, _ = create_browser(web_url)
+            assert "Вход в систему" in anonymous_get("/")
+            assert "Обстановка" in login("admin", "Smoke-Admin-Password-2026!")
+            assert "Database Explorer" in get("/Admin/Database")
+            assert "Calls" in get("/Admin/Database/Calls")
+            assert "CallAssignments" in get("/Admin/Database/CallAssignments")
+            assert "Центральный" in get("/Admin/Database/Districts/Record?pk_Id=1")
+            assert "12" in get("/Admin/Database/DistrictTravelTimes/Record?pk_FromDistrictId=1&pk_ToDistrictId=2")
+            assert "AspNetUsers" not in get("/Admin/Database")
+            assert "Записи не найдены" in get("/Admin/Database/Calls?query=%27%20OR%201%3D1--")
+            assert "pk_Id=1" in get("/Admin/Database/Districts")
+
+            dispatcher_get, _, dispatcher_login = create_browser(web_url)
+            assert "Обстановка" in dispatcher_login("dispatcher", "Smoke-Dispatcher-Password-2026!")
+            assert "Недостаточно прав" in dispatcher_get("/Admin")
+
+            observer_get, observer_post, observer_login = create_browser(web_url)
+            assert "Обстановка" in observer_login("observer", "Smoke-Observer-Password-2026!")
+            assert "Недостаточно прав" in observer_post(
+                "/Calls/Create", "/Calls", **{
+                    "Input.Type": "Нельзя создать наблюдателю", "Input.Priority": 2, "Input.DistrictId": 1})
+            assert rows("SELECT COUNT(*) FROM Calls WHERE CallType = 'Нельзя создать наблюдателю'") == [(0,)]
+
             assert rows("SELECT COUNT(*) FROM Districts") == [(4,)]
             assert rows("SELECT COUNT(*) FROM AmbulanceCrews") == [(7,)]
             assert rows("SELECT COUNT(*) FROM DistrictTravelTimes") == [(16,)]
@@ -107,7 +156,7 @@ def run():
             assert "Бригада добавлена" in post("/Crews/Create", "/Crews", code="Б-ТЕСТ", district=1, status="Offline")
             assert "Укажите уникальный код" in post("/Crews/Create", "/Crews", code="Б-ТЕСТ", district=2, status="Available")
 
-            with serve(api_command, ROOT, api_url + "/health"):
+            with serve(api_command, ROOT, api_url + "/health", env):
                 assert "MAE" in post("/Forecast/Calculate", "/Forecast")
                 assert rows("SELECT HorizonHours, TrainingSamples, Mae >= 0 FROM ForecastRuns") == [(12, 4320, 1)]
                 assert rows("SELECT COUNT(*) FROM ForecastDetails") == [(48,)]

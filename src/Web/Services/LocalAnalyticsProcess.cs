@@ -47,6 +47,8 @@ public sealed class LocalAnalyticsProcess(
         start.ArgumentList.Add(runner);
         start.ArgumentList.Add(url.Host.Trim('[', ']'));
         start.ArgumentList.Add(url.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        start.Environment["ANALYTICS_API_KEY"] = configuration["AnalyticsApi:ApiKey"] ?? "";
+        start.Environment["ANALYTICS_ENVIRONMENT"] = environment.EnvironmentName;
 
         try
         {
