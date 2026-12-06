@@ -115,6 +115,13 @@ def run():
             anonymous_get, _, _ = create_browser(web_url)
             assert "Вход в систему" in anonymous_get("/")
             assert "Обстановка" in login("admin", "Smoke-Admin-Password-2026!")
+            overview = get("/")
+            assert "Бригады по районам" in overview
+            assert "Вызовы по дням" in overview
+            assert "Нагрузка по районам" in overview
+            assert "Последний прогноз" in overview
+            assert "Последний план распределения" in overview
+            assert "Активные вызовы" in overview
             assert "Database Explorer" in get("/Admin/Database")
             assert "Calls" in get("/Admin/Database/Calls")
             assert "CallAssignments" in get("/Admin/Database/CallAssignments")
@@ -160,6 +167,10 @@ def run():
                 assert "MAE" in post("/Forecast/Calculate", "/Forecast")
                 assert rows("SELECT HorizonHours, TrainingSamples, Mae >= 0 FROM ForecastRuns") == [(12, 4320, 1)]
                 assert rows("SELECT COUNT(*) FROM ForecastDetails") == [(48,)]
+                overview_with_forecast = get("/")
+                assert "Прогноз #1" in overview_with_forecast
+                assert "RandomForest" in overview_with_forecast
+                assert "Ожидается вызовов" in overview_with_forecast
                 assert "План #1" in post("/Optimization/Calculate", "/Optimization", forecastId=1)
                 assert rows("SELECT COUNT(*) FROM OptimizationResults") == [(5,)]
                 assert "Бригада обновлена" in post("/Crews/Edit/1", "/Crews", district=4, status="Available")
@@ -169,6 +180,10 @@ def run():
                 assert "План #2" in post("/Optimization/Calculate", "/Optimization", forecastId=1)
                 assert "План применён" in post("/Optimization/Apply/2", "/Optimization")
                 assert "Этот план уже применён" in post("/Optimization/Apply/2", "/Optimization")
+                overview_with_plan = get("/")
+                assert "План #2" in overview_with_plan
+                assert "Применён" in overview_with_plan
+                assert "Участники плана: до и после" in overview_with_plan
                 assert rows("""
                     SELECT COUNT(*) FROM OptimizationResults r JOIN AmbulanceCrews c ON c.Id = r.CrewId
                     WHERE r.OptimizationRunId = 2 AND c.CurrentDistrictId = r.TargetDistrictId

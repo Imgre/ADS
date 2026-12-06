@@ -41,6 +41,7 @@ builder.Services.AddSingleton<SqliteConnectionFactory>();
 builder.Services.AddSingleton<DbInitializer>();
 builder.Services.AddSingleton<DispatchRepository>();
 builder.Services.AddSingleton<AnalyticsRepository>();
+builder.Services.AddSingleton<DashboardRepository>();
 builder.Services.AddSingleton<DatabaseExplorerService>();
 if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("AnalyticsApi:StartLocalProcess"))
     builder.Services.AddHostedService<LocalAnalyticsProcess>();
