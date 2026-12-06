@@ -49,5 +49,6 @@
         @RenderBody()
     </main>
     <footer class="frame footer">Учебный прототип. Время в таблицах указано в UTC.</footer>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

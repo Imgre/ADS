@@ -1,0 +1,107 @@
+@{
+    ViewData["Title"] = "Архитектура системы";
+    var statusUrl = Url.Action("ArchitectureStatus", "Admin") ?? "/Admin/Architecture/Status";
+}
+<header class="page-head architecture-head">
+    <div>
+        <p class="eyebrow">SYSTEM ARCHITECTURE</p>
+        <h1>Архитектура системы</h1>
+        <p class="muted">Компоненты приложения, направления обмена данными и текущее состояние сервисов.</p>
+    </div>
+    <div class="admin-actions">
+        <a class="button secondary" asp-action="Index">Администрирование</a>
+        <a class="button secondary" asp-action="Database">Database Explorer</a>
+    </div>
+</header>
+
+<div class="architecture-page" data-architecture-dashboard data-status-url="@statusUrl" data-poll-interval="5000">
+    <section class="panel architecture-panel" aria-labelledby="architecture-diagram-title">
+        <div class="dashboard-section-head">
+            <div>
+                <p class="eyebrow">COMPONENT MAP</p>
+                <h2 id="architecture-diagram-title">Схема взаимодействия</h2>
+                <p class="muted">Нажмите на компонент, чтобы посмотреть его роль и границы ответственности.</p>
+            </div>
+            <span class="status architecture-live-status" data-poll-state>Ожидание проверки</span>
+        </div>
+        <div class="architecture-canvas-scroll">
+            <div class="architecture-canvas" role="group" aria-label="Интерактивная схема архитектуры приложения">
+                <svg class="architecture-edges" viewBox="0 0 1000 470" preserveAspectRatio="none" role="img" aria-labelledby="architecture-svg-title architecture-svg-desc">
+                    <title id="architecture-svg-title">Связи компонентов СППР</title>
+                    <desc id="architecture-svg-desc">Браузер обращается к ASP.NET Core MVC. ASP.NET Core работает с SQLite и вызывает Python FastAPI. Python использует библиотеки машинного обучения и оптимизации.</desc>
+                    <defs>
+                        <marker id="architecture-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+                            <path d="M0,0 L10,5 L0,10 z" fill="#6c8c99" />
+                        </marker>
+                    </defs>
+                    <path d="M500 108 L500 174" data-flow="browser-web" marker-end="url(#architecture-arrow)" />
+                    <path d="M410 294 C365 330 270 325 205 352" data-flow="web-database" marker-end="url(#architecture-arrow)" />
+                    <path d="M590 294 C635 330 730 325 795 352" data-flow="web-analytics" marker-end="url(#architecture-arrow)" />
+                    <text x="522" y="146">HTTPS / HTTP</text>
+                    <text x="265" y="322">ADO.NET</text>
+                    <text x="690" y="322">HTTP / JSON + API key</text>
+                </svg>
+
+                <button type="button" class="architecture-node architecture-node-client" data-component="client"
+                        data-title="Пользовательский интерфейс"
+                        data-description="Браузер отображает MVC-представления и отправляет действия пользователя в ASP.NET Core. Учётные данные, проверки ролей и бизнес-правила обрабатываются сервером, а не доверяются браузеру." aria-pressed="false">
+                    <span class="architecture-node-kicker">PRESENTATION</span>
+                    <strong>Браузер</strong>
+                    <span class="architecture-node-copy">Интерфейс диспетчера и администратора</span>
+                    <span class="architecture-node-status status">Клиентский уровень</span>
+                </button>
+
+                <button type="button" class="architecture-node architecture-node-web is-selected" data-component="web"
+                        data-title="ASP.NET Core MVC"
+                        data-description="Основное серверное приложение. Отвечает за маршрутизацию, аутентификацию ASP.NET Core Identity, роли Observer / Dispatcher / Administrator, диспетчерскую бизнес-логику, доступ к основной SQLite-базе и вызовы аналитического API. Учётные записи хранятся отдельно в auth.db." aria-pressed="true">
+                    <span class="architecture-node-kicker">APPLICATION LAYER</span>
+                    <strong>ASP.NET Core MVC</strong>
+                    <span class="architecture-node-copy">Контроллеры · авторизация · ADO.NET · orchestration</span>
+                    <span class="architecture-node-status status" data-status-for="web">Проверяется…</span>
+                </button>
+
+                <button type="button" class="architecture-node architecture-node-database" data-component="database"
+                        data-title="SQLite — dispatch.db"
+                        data-description="Основное хранилище бизнес-данных: районы, бригады, вызовы, назначения, история прогнозов и результаты оптимизации. Доступ к нему выполняет ASP.NET Core через ADO.NET. Python-сервис не подключается к SQLite напрямую; Database Explorer использует отдельное read-only соединение." aria-pressed="false">
+                    <span class="architecture-node-kicker">DATA LAYER</span>
+                    <strong>SQLite</strong>
+                    <span class="architecture-node-copy">dispatch.db · бизнес-данные · транзакции</span>
+                    <span class="architecture-node-status status" data-status-for="database">Проверяется…</span>
+                </button>
+
+                <button type="button" class="architecture-node architecture-node-analytics" data-component="analytics"
+                        data-title="Python Analytics API"
+                        data-description="Внутренний FastAPI-сервис принимает проверенные JSON-контракты. Он выполняет прогнозирование через scikit-learn / Random Forest и оптимизацию через SciPy. В рабочей конфигурации сервис слушает loopback, а аналитические endpoint требуют внутренний API-ключ." aria-pressed="false">
+                    <span class="architecture-node-kicker">ANALYTICS LAYER</span>
+                    <strong>Python · FastAPI</strong>
+                    <span class="architecture-node-copy">scikit-learn · NumPy · SciPy · Pydantic</span>
+                    <span class="architecture-node-status status" data-status-for="analytics">Проверяется…</span>
+                </button>
+            </div>
+        </div>
+        <div class="architecture-detail" aria-live="polite">
+            <span class="eyebrow">COMPONENT DETAILS</span>
+            <h3 data-component-detail-title>ASP.NET Core MVC</h3>
+            <p data-component-detail-description>Основное серверное приложение управляет пользовательскими запросами, авторизацией, диспетчерской логикой и взаимодействием с базой данных и Python API.</p>
+        </div>
+        <p class="architecture-footnote">Схема отражает логические связи приложения. Проверка состояния выполняется для доступности веб-узла, SQLite и локального endpoint FastAPI /health; внутренние ML-библиотеки отдельно не опрашиваются.</p>
+    </section>
+
+    <section class="panel architecture-activity-panel" aria-labelledby="architecture-activity-title">
+        <div class="dashboard-section-head">
+            <div>
+                <p class="eyebrow">LIVE DATABASE ACTIVITY</p>
+                <h2 id="architecture-activity-title">Последние события системы</h2>
+                <p class="muted">Обновление каждые 5 секунд. Новые действия подсвечивают затронутые узлы и связи на схеме.</p>
+            </div>
+            <span class="updated-at" data-architecture-updated>Ожидание данных</span>
+        </div>
+        <ol class="architecture-activity" data-architecture-activity aria-live="polite" aria-relevant="additions text">
+            <li class="architecture-activity-empty">Загружаем последние события…</li>
+        </ol>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/architecture.js" asp-append-version="true" defer></script>
+}

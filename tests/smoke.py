@@ -3,6 +3,7 @@
 from contextlib import closing, contextmanager
 from html import unescape
 from http.cookiejar import CookieJar
+import json
 import os
 from pathlib import Path
 import re
@@ -122,7 +123,33 @@ def run():
             assert "Последний прогноз" in overview
             assert "Последний план распределения" in overview
             assert "Активные вызовы" in overview
-            assert "Database Explorer" in get("/Admin/Database")
+            database_explorer = get("/Admin/Database")
+            assert "Database Explorer" in database_explorer
+            assert "Карта связей таблиц" in database_explorer
+            assert "Интерактивная схема связей таблиц SQLite" in database_explorer
+            assert database_explorer.count("data-graph-node") == 9
+            assert database_explorer.count("data-graph-edge") == 12
+            assert 'data-source="DistrictTravelTimes" data-target="Districts"' in database_explorer
+            assert 'data-source="OptimizationResults" data-target="Districts"' in database_explorer
+            assert "FromDistrictId" in database_explorer and "ToDistrictId" in database_explorer
+            assert "data-graph-zoom-in" in database_explorer
+            assert "data-graph-zoom-out" in database_explorer
+            assert "data-graph-reset" in database_explorer
+            assert "data-graph-zoom-level" in database_explorer
+            assert "Несколько дочерних записей могут ссылаться на одну родительскую" in database_explorer
+            assert "Каталог таблиц" in database_explorer
+            for table_name in ("Districts", "AmbulanceCrews", "Calls", "CallAssignments",
+                               "DistrictTravelTimes", "ForecastRuns", "ForecastDetails",
+                               "OptimizationRuns", "OptimizationResults"):
+                assert f'data-table="{table_name}"' in database_explorer
+            architecture_page = get("/Admin/Architecture")
+            assert "Архитектура системы" in architecture_page
+            assert "Схема взаимодействия" in architecture_page
+            assert "Последние события системы" in architecture_page
+            initial_architecture = json.loads(get("/Admin/Architecture/Status"))
+            assert initial_architecture["components"]["web"]["state"] == "online"
+            assert initial_architecture["components"]["database"]["state"] == "online"
+            assert initial_architecture["components"]["analytics"]["state"] == "offline"
             assert "Calls" in get("/Admin/Database/Calls")
             assert "CallAssignments" in get("/Admin/Database/CallAssignments")
             assert "Центральный" in get("/Admin/Database/Districts/Record?pk_Id=1")
@@ -134,9 +161,14 @@ def run():
             dispatcher_get, _, dispatcher_login = create_browser(web_url)
             assert "Обстановка" in dispatcher_login("dispatcher", "Smoke-Dispatcher-Password-2026!")
             assert "Недостаточно прав" in dispatcher_get("/Admin")
+            assert "Недостаточно прав" in dispatcher_get("/Admin/Architecture")
+            assert "Недостаточно прав" in dispatcher_get("/Admin/Architecture/Status")
+            assert "Недостаточно прав" in dispatcher_get("/Admin/Database")
 
             observer_get, observer_post, observer_login = create_browser(web_url)
             assert "Обстановка" in observer_login("observer", "Smoke-Observer-Password-2026!")
+            assert "Недостаточно прав" in observer_get("/Admin/Architecture")
+            assert "Недостаточно прав" in observer_get("/Admin/Architecture/Status")
             assert "Недостаточно прав" in observer_post(
                 "/Calls/Create", "/Calls", **{
                     "Input.Type": "Нельзя создать наблюдателю", "Input.Priority": 2, "Input.DistrictId": 1})
@@ -164,6 +196,9 @@ def run():
             assert "Укажите уникальный код" in post("/Crews/Create", "/Crews", code="Б-ТЕСТ", district=2, status="Available")
 
             with serve(api_command, ROOT, api_url + "/health", env):
+                live_architecture = json.loads(get("/Admin/Architecture/Status"))
+                assert live_architecture["components"]["analytics"]["state"] == "online"
+                assert "call" in {item["type"] for item in live_architecture["activities"]}
                 assert "MAE" in post("/Forecast/Calculate", "/Forecast")
                 assert rows("SELECT HorizonHours, TrainingSamples, Mae >= 0 FROM ForecastRuns") == [(12, 4320, 1)]
                 assert rows("SELECT COUNT(*) FROM ForecastDetails") == [(48,)]
@@ -179,6 +214,9 @@ def run():
 
                 assert "План #2" in post("/Optimization/Calculate", "/Optimization", forecastId=1)
                 assert "План применён" in post("/Optimization/Apply/2", "/Optimization")
+                updated_architecture = json.loads(get("/Admin/Architecture/Status"))
+                event_types = {item["type"] for item in updated_architecture["activities"]}
+                assert {"forecast", "optimization", "optimization-applied"}.issubset(event_types)
                 assert "Этот план уже применён" in post("/Optimization/Apply/2", "/Optimization")
                 overview_with_plan = get("/")
                 assert "План #2" in overview_with_plan

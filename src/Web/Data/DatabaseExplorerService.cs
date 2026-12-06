@@ -54,6 +54,50 @@ public sealed class DatabaseExplorerService(SqliteConnectionFactory factory)
         return GetTableSummaries(database);
     }
 
+    public DatabaseExplorerPage GetExplorerPage()
+    {
+        using var database = factory.OpenReadOnly();
+        var tables = GetTableSummaries(database);
+        var allowedNames = tables.Select(table => table.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var details = tables.ToDictionary(
+            table => table.Name,
+            table => GetTableDetails(database, table.Name, table.Description),
+            StringComparer.OrdinalIgnoreCase);
+
+        var nodes = tables.Select(table => new DatabaseGraphNode(
+            table.Name,
+            table.Description,
+            table.RowCount,
+            table.ColumnCount,
+            details[table.Name].Columns
+                .Where(column => column.IsPrimaryKey)
+                .OrderBy(column => column.PrimaryKeyOrder)
+                .Select(column => column.Name)
+                .ToArray()))
+            .ToArray();
+
+        // Group multiple foreign keys between the same pair of tables into one visual edge.
+        // This keeps the graph readable while preserving every FK column in the detail panel.
+        var edges = tables
+            .SelectMany(table => details[table.Name].ForeignKeys
+                .Where(foreignKey => allowedNames.Contains(foreignKey.ReferencedTable))
+                .GroupBy(foreignKey => foreignKey.ReferencedTable, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new DatabaseGraphEdge(
+                    table.Name,
+                    group.Key,
+                    group.Select(foreignKey => new DatabaseGraphColumnReference(
+                        foreignKey.FromColumn,
+                        foreignKey.ToColumn,
+                        foreignKey.OnUpdate,
+                        foreignKey.OnDelete)).ToArray())))
+            .OrderBy(edge => edge.SourceTable, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(edge => edge.TargetTable, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return new DatabaseExplorerPage(tables, new DatabaseRelationshipGraph(nodes, edges));
+    }
+
     public DatabaseTablePage GetTablePage(
         string tableName,
         int page = 1,

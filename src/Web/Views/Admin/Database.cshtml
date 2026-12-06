@@ -1,14 +1,203 @@
-@model IReadOnlyList<Web.Models.DatabaseTableSummary>
+@model Web.Models.DatabaseExplorerPage
+@using System.Globalization
 @{
     ViewData["Title"] = "Database Explorer";
+    const double NodeWidth = 250;
+    const double NodeHeight = 116;
+    var displayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Districts"] = "Районы обслуживания",
+        ["AmbulanceCrews"] = "Бригады скорой помощи",
+        ["Calls"] = "Вызовы",
+        ["CallAssignments"] = "Назначения бригад",
+        ["DistrictTravelTimes"] = "Время между районами",
+        ["ForecastRuns"] = "Запуски прогнозов",
+        ["ForecastDetails"] = "Почасовой прогноз",
+        ["OptimizationRuns"] = "Запуски оптимизации",
+        ["OptimizationResults"] = "Результаты распределения"
+    };
+    var positions = new Dictionary<string, (double X, double Y)>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Districts"] = (475, 35),
+        ["AmbulanceCrews"] = (65, 255),
+        ["Calls"] = (475, 255),
+        ["DistrictTravelTimes"] = (885, 255),
+        ["CallAssignments"] = (65, 500),
+        ["ForecastRuns"] = (475, 500),
+        ["ForecastDetails"] = (885, 500),
+        ["OptimizationRuns"] = (475, 745),
+        ["OptimizationResults"] = (885, 745)
+    };
+    string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    double RayBoxScale(double dx, double dy)
+    {
+        var horizontal = Math.Abs(dx) < 0.001 ? double.PositiveInfinity : (NodeWidth / 2) / Math.Abs(dx);
+        var vertical = Math.Abs(dy) < 0.001 ? double.PositiveInfinity : (NodeHeight / 2) / Math.Abs(dy);
+        return Math.Min(horizontal, vertical);
+    }
+    string EdgePath(Web.Models.DatabaseGraphEdge edge)
+    {
+        var source = positions[edge.SourceTable];
+        var target = positions[edge.TargetTable];
+        var sx = source.X + NodeWidth / 2;
+        var sy = source.Y + NodeHeight / 2;
+        var tx = target.X + NodeWidth / 2;
+        var ty = target.Y + NodeHeight / 2;
+        var dx = tx - sx;
+        var dy = ty - sy;
+        var sourceScale = RayBoxScale(dx, dy);
+        var targetScale = RayBoxScale(dx, dy);
+        var x1 = sx + dx * sourceScale;
+        var y1 = sy + dy * sourceScale;
+        var x2 = tx - dx * targetScale;
+        var y2 = ty - dy * targetScale;
+        return $"M {N(x1)} {N(y1)} L {N(x2)} {N(y2)}";
+    }
+    var selectedTable = Model.Graph.Nodes.FirstOrDefault(node => node.Name == "Districts") ?? Model.Graph.Nodes.FirstOrDefault();
 }
 <header class="page-head">
-    <div><p class="eyebrow">DATA LAYER</p><h1>Database Explorer</h1><p class="muted">Доступны только бизнес-таблицы приложения.</p></div>
-    <a class="button secondary" asp-action="Index">Обзор БД</a>
+    <div><p class="eyebrow">DATA LAYER</p><h1>Database Explorer</h1><p class="muted">Сначала изучите связи между сущностями, затем переходите к структуре и содержимому таблиц.</p></div>
+    <div class="admin-actions">
+        <a class="button secondary" asp-action="Architecture">Архитектура системы</a>
+        <a class="button secondary" asp-action="Index">Обзор БД</a>
+    </div>
 </header>
+
+<section class="panel database-graph-panel" data-database-graph>
+    <div class="dashboard-section-head">
+        <div>
+            <p class="eyebrow">ENTITY RELATIONSHIP MAP</p>
+            <h2>Карта связей таблиц</h2>
+            <p class="muted">Каждая стрелка идёт от таблицы с внешним ключом к таблице, на которую он ссылается. Выберите таблицу, чтобы увидеть поля и связи.</p>
+        </div>
+        <span class="status">@Model.Graph.Nodes.Count таблиц · @Model.Graph.Edges.Count групп связей</span>
+    </div>
+
+    <div class="database-graph-toolbar" aria-label="Управление масштабом схемы">
+        <span class="database-graph-hint">Перетаскивайте свободное поле, используйте колесо мыши или кнопки масштаба.</span>
+        <div class="inline">
+            <button type="button" class="secondary" data-graph-zoom-out aria-label="Уменьшить схему">−</button>
+            <button type="button" class="secondary" data-graph-reset>Сбросить вид</button>
+            <button type="button" class="secondary" data-graph-zoom-in aria-label="Увеличить схему">+</button>
+            <span class="database-graph-zoom-level" data-graph-zoom-level>100%</span>
+        </div>
+    </div>
+
+    <div class="database-graph-scroll">
+        <svg class="database-graph-svg" data-graph-svg viewBox="0 0 1200 900" role="group" aria-label="Интерактивная схема связей таблиц SQLite">
+            <defs>
+                <marker id="database-graph-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+                    <path d="M0,0 L10,5 L0,10 z" />
+                </marker>
+            </defs>
+            <g data-graph-viewport>
+                @foreach (var edge in Model.Graph.Edges.Where(edge => positions.ContainsKey(edge.SourceTable) && positions.ContainsKey(edge.TargetTable)))
+                {
+                    var relationshipSummary = string.Join("; ", edge.References.Select(reference => $"{edge.SourceTable}.{reference.SourceColumn} → {edge.TargetTable}.{reference.TargetColumn}"));
+                    <path class="database-graph-edge" d="@EdgePath(edge)" data-graph-edge data-source="@edge.SourceTable" data-target="@edge.TargetTable" marker-end="url(#database-graph-arrow)">
+                        <title>@relationshipSummary</title>
+                    </path>
+                }
+                @foreach (var node in Model.Graph.Nodes.Where(node => positions.ContainsKey(node.Name)))
+                {
+                    var position = positions[node.Name];
+                    var isSelected = selectedTable?.Name == node.Name;
+                    var primaryKeys = node.PrimaryKeyColumns.Count == 0 ? "нет PK" : string.Join(", ", node.PrimaryKeyColumns);
+                    var primaryKeyLabel = node.PrimaryKeyColumns.Count > 1
+                        ? $"составной · {node.PrimaryKeyColumns.Count} столбца"
+                        : $"PK: {primaryKeys}";
+                    var displayName = displayNames.GetValueOrDefault(node.Name, node.Name);
+                    <a class="database-graph-link database-graph-node @(isSelected ? "is-selected" : "")"
+                       href="@Url.Action("Table", "Admin", new { table = node.Name })"
+                       data-graph-node data-table="@node.Name" role="button" tabindex="0"
+                       aria-label="Выбрать таблицу @node.Name" aria-pressed="@(isSelected ? "true" : "false")">
+                        <rect x="@N(position.X)" y="@N(position.Y)" width="@N(NodeWidth)" height="@N(NodeHeight)" rx="13" />
+                        <text class="database-graph-node-title" x="@N(position.X + 16)" y="@N(position.Y + 27)">@displayName</text>
+                        <text class="database-graph-node-table" x="@N(position.X + 16)" y="@N(position.Y + 47)">@node.Name</text>
+                        <text class="database-graph-node-meta" x="@N(position.X + 16)" y="@N(position.Y + 69)">@node.RowCount.ToString("N0") записей · @node.ColumnCount столбцов</text>
+                        <text class="database-graph-node-key" x="@N(position.X + 16)" y="@N(position.Y + 89)">@primaryKeyLabel</text>
+                        <text class="database-graph-node-action" x="@N(position.X + 16)" y="@N(position.Y + 106)">Выбрать таблицу</text>
+                        <title>@node.Description</title>
+                    </a>
+                }
+            </g>
+        </svg>
+    </div>
+
+    <div class="database-graph-legend">
+        <span><i class="database-graph-legend-line" aria-hidden="true"></i> Внешний ключ → первичный ключ</span>
+        <span><strong>N → 1</strong> Несколько дочерних записей могут ссылаться на одну родительскую; FK может быть необязательным</span>
+        <span>Несколько FK между одной парой таблиц объединены в одну линию</span>
+    </div>
+
+    <div class="database-graph-selection" data-graph-selection aria-live="polite">
+        @if (selectedTable is null)
+        {
+            <p class="muted">Выберите таблицу на схеме.</p>
+        }
+        else
+        {
+            @foreach (var node in Model.Graph.Nodes)
+            {
+                var isSelected = node.Name == selectedTable.Name;
+                var outgoing = Model.Graph.Edges.Where(edge => edge.SourceTable == node.Name).ToArray();
+                var incoming = Model.Graph.Edges.Where(edge => edge.TargetTable == node.Name).ToArray();
+                <section data-node-details="@node.Name" hidden="@(!isSelected)">
+                    <div class="database-graph-selection-head">
+                        <div>
+                            <p class="eyebrow">ВЫБРАННАЯ ТАБЛИЦА</p>
+                            <h3>@displayNames.GetValueOrDefault(node.Name, node.Name)</h3>
+                            <p class="muted"><code>@node.Name</code> · @node.Description · @node.RowCount.ToString("N0") записей · @node.ColumnCount столбцов</p>
+                            <p class="muted">Первичный ключ: <code>@(node.PrimaryKeyColumns.Count == 0 ? "не задан" : string.Join(" + ", node.PrimaryKeyColumns))</code></p>
+                        </div>
+                        <a class="button" asp-action="Table" asp-route-table="@node.Name">Открыть таблицу</a>
+                    </div>
+                    <div class="database-graph-relations">
+                        <div>
+                            <strong>Исходящие связи <span class="status">@outgoing.Sum(edge => edge.References.Count)</span></strong>
+                            @if (outgoing.Length == 0)
+                            {
+                                <p class="muted">Таблица не ссылается на другие таблицы.</p>
+                            }
+                            else
+                            {
+                                @foreach (var edge in outgoing)
+                                {
+                                    foreach (var reference in edge.References)
+                                    {
+                                        <p class="database-graph-relation"><code>@edge.SourceTable.@reference.SourceColumn</code><span>→</span><a asp-action="Table" asp-route-table="@edge.TargetTable"><code>@edge.TargetTable.@reference.TargetColumn</code></a></p>
+                                    }
+                                }
+                            }
+                        </div>
+                        <div>
+                            <strong>Входящие связи <span class="status">@incoming.Sum(edge => edge.References.Count)</span></strong>
+                            @if (incoming.Length == 0)
+                            {
+                                <p class="muted">На эту таблицу не ссылаются другие таблицы.</p>
+                            }
+                            else
+                            {
+                                @foreach (var edge in incoming)
+                                {
+                                    foreach (var reference in edge.References)
+                                    {
+                                        <p class="database-graph-relation"><a asp-action="Table" asp-route-table="@edge.SourceTable"><code>@edge.SourceTable.@reference.SourceColumn</code></a><span>→</span><code>@edge.TargetTable.@reference.TargetColumn</code></p>
+                                    }
+                                }
+                            }
+                        </div>
+                    </div>
+                </section>
+            }
+        }
+    </div>
+</section>
+
 <section class="panel">
+    <div class="page-head compact"><div><h2>Каталог таблиц</h2><p class="muted">Полный список доступных бизнес-таблиц. Выберите таблицу для просмотра столбцов и записей.</p></div></div>
     <div class="table-catalog">
-        @foreach (var table in Model)
+        @foreach (var table in Model.Tables)
         {
             <a class="table-card" asp-action="Table" asp-route-table="@table.Name">
                 <div class="table-card-top"><code>@table.Name</code><span class="status">@table.RowCount.ToString("N0") записей</span></div>
@@ -18,3 +207,7 @@
         }
     </div>
 </section>
+
+@section Scripts {
+    <script src="~/js/database-graph.js" asp-append-version="true" defer></script>
+}

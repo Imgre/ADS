@@ -60,3 +60,30 @@ public sealed record DatabaseTablePage(
 public sealed record DatabaseRecord(
     DatabaseTableDetails Details,
     IReadOnlyDictionary<string, string> Values);
+
+public sealed record DatabaseExplorerPage(
+    IReadOnlyList<DatabaseTableSummary> Tables,
+    DatabaseRelationshipGraph Graph);
+
+public sealed record DatabaseRelationshipGraph(
+    IReadOnlyList<DatabaseGraphNode> Nodes,
+    IReadOnlyList<DatabaseGraphEdge> Edges);
+
+public sealed record DatabaseGraphNode(
+    string Name,
+    string Description,
+    long RowCount,
+    int ColumnCount,
+    IReadOnlyList<string> PrimaryKeyColumns);
+
+/// <summary>One grouped connection from a child table to a referenced parent table.</summary>
+public sealed record DatabaseGraphEdge(
+    string SourceTable,
+    string TargetTable,
+    IReadOnlyList<DatabaseGraphColumnReference> References);
+
+public sealed record DatabaseGraphColumnReference(
+    string SourceColumn,
+    string TargetColumn,
+    string OnUpdate,
+    string OnDelete);

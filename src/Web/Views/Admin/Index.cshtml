@@ -8,7 +8,10 @@
         <h1>Администрирование</h1>
         <p class="muted">Состояние и структура основной базы диспетчерской.</p>
     </div>
-    <a class="button" asp-action="Database">Открыть Database Explorer</a>
+    <div class="admin-actions">
+        <a class="button secondary" asp-action="Architecture">Архитектура системы</a>
+        <a class="button" asp-action="Database">Открыть Database Explorer</a>
+    </div>
 </header>
 <section class="metrics admin-metrics">
     <div><span>Состояние SQLite</span><strong class="metric-text">@(Model.IntegrityStatus == "ok" ? "Исправна" : "Проверить")</strong><small>@Model.IntegrityStatus</small></div>

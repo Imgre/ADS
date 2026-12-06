@@ -43,6 +43,9 @@ builder.Services.AddSingleton<DispatchRepository>();
 builder.Services.AddSingleton<AnalyticsRepository>();
 builder.Services.AddSingleton<DashboardRepository>();
 builder.Services.AddSingleton<DatabaseExplorerService>();
+builder.Services.AddSingleton<ArchitectureStatusService>();
+builder.Services.AddHttpClient("architecture-health", client =>
+    client.Timeout = TimeSpan.FromSeconds(2));
 if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("AnalyticsApi:StartLocalProcess"))
     builder.Services.AddHostedService<LocalAnalyticsProcess>();
 
