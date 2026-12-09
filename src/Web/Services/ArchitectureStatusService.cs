@@ -26,7 +26,11 @@ public sealed class ArchitectureStatusService(
             ["analytics"] = await CheckAnalyticsAsync(checkedAt, cancellationToken)
         };
 
-        return new ArchitectureStatus(components, GetRecentActivities(), checkedAt);
+        return new ArchitectureStatus(
+            components,
+            GetRecentActivities(),
+            ArchitectureTraceCatalog.All,
+            checkedAt);
     }
 
     private ArchitectureComponentStatus CheckDatabase(DateTime checkedAt)
@@ -92,7 +96,7 @@ public sealed class ArchitectureStatusService(
                 SELECT EventKey, EventType, Title, Detail, OccurredAtUtc
                 FROM (
                     SELECT 'call:' || Id AS EventKey, 'call' AS EventType,
-                           'Зарегистрирован вызов' AS Title, CallType AS Detail, CreatedAtUtc AS OccurredAtUtc
+                           'Зарегистрирован вызов' AS Title, 'Вызов #' || Id || ' · ' || CallType AS Detail, CreatedAtUtc AS OccurredAtUtc
                     FROM Calls
                     UNION ALL
                     SELECT 'assignment:' || Id, 'assignment', 'Назначена бригада',
@@ -104,11 +108,11 @@ public sealed class ArchitectureStatusService(
                     FROM CallAssignments WHERE CompletedAtUtc IS NOT NULL
                     UNION ALL
                     SELECT 'forecast:' || Id, 'forecast', 'Построен прогноз',
-                           ModelName || ' · горизонт ' || HorizonHours || ' ч', CreatedAtUtc
+                           'Прогноз #' || Id || ' · ' || ModelName || ' · горизонт ' || HorizonHours || ' ч', CreatedAtUtc
                     FROM ForecastRuns
                     UNION ALL
                     SELECT 'optimization:' || Id, 'optimization', 'Рассчитан план распределения',
-                           Algorithm, CreatedAtUtc
+                           'План #' || Id || ' · ' || Algorithm, CreatedAtUtc
                     FROM OptimizationRuns
                     UNION ALL
                     SELECT 'optimization-applied:' || Id, 'optimization-applied', 'План распределения применён',
@@ -121,7 +125,8 @@ public sealed class ArchitectureStatusService(
                 """, reader => new ArchitectureActivity(
                     reader.GetString(0), reader.GetString(1), reader.GetString(2),
                     reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
-                    Sql.ReadTime(reader.GetString(4))));
+                    Sql.ReadTime(reader.GetString(4)),
+                    ArchitectureTraceCatalog.GetTraceKey(reader.GetString(1))));
         }
         catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {

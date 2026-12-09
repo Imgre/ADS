@@ -217,12 +217,29 @@ def run():
                 assert f'data-table="{table_name}"' in database_explorer
             architecture_page = get("/Admin/Architecture")
             assert "Архитектура системы" in architecture_page
-            assert "Схема взаимодействия" in architecture_page
-            assert "Последние события системы" in architecture_page
+            architecture_script = get("/js/architecture.js")
+            assert "async function refresh()" in architecture_script
+            assert "traceCatalog = payload.traces" in architecture_script
+            assert "renderStatuses(payload.components)" in architecture_script
+            assert "window.setTimeout(refresh, pollInterval)" in architecture_script
+            assert "Маршруты обработки данных" in architecture_page
+            assert "История действий" in architecture_page
+            assert 'data-trace-graph' in architecture_page
+            assert 'data-route-play' in architecture_page
+            assert 'data-route-replay' in architecture_page
+            assert 'data-trace-zoom-in' in architecture_page
+            assert 'data-trace-zoom-out' in architecture_page
+            assert 'data-trace-zoom-reset' in architecture_page
             initial_architecture = json.loads(get("/Admin/Architecture/Status"))
             assert initial_architecture["components"]["web"]["state"] == "online"
             assert initial_architecture["components"]["database"]["state"] == "online"
             assert initial_architecture["components"]["analytics"]["state"] == "offline"
+            trace_catalog = initial_architecture["traces"]
+            assert {"call", "assignment", "completion", "forecast", "optimization", "optimization-applied"}.issubset(trace_catalog)
+            assert all(item["traceKey"] in trace_catalog for item in initial_architecture["activities"])
+            assert any(step["title"] == "CallsController.Create" for step in trace_catalog["call"]["steps"])
+            assert any(step["title"] == "DispatchRepository.Assign" for step in trace_catalog["assignment"]["steps"])
+            assert any("linear_sum_assignment" in step["technicalDetail"] for step in trace_catalog["optimization"]["steps"])
             assert "Calls" in get("/Admin/Database/Calls")
             assert "CallAssignments" in get("/Admin/Database/CallAssignments")
             assert "Центральный" in get("/Admin/Database/Districts/Record?pk_Id=1")
@@ -306,6 +323,7 @@ def run():
                 updated_architecture = json.loads(get("/Admin/Architecture/Status"))
                 event_types = {item["type"] for item in updated_architecture["activities"]}
                 assert {"forecast", "optimization", "optimization-applied"}.issubset(event_types)
+                assert all(item["traceKey"] in updated_architecture["traces"] for item in updated_architecture["activities"])
                 assert "Этот план уже применён" in post("/Optimization/Apply/2", "/Optimization")
                 overview_with_plan = get("/")
                 assert "План #2" in overview_with_plan
