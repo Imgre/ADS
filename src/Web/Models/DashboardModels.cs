@@ -5,17 +5,14 @@ public sealed record DashboardDistrict(
     string Name,
     int AvailableCrews,
     int BusyCrews,
-    int OfflineCrews,
-    int CallsLast7Days);
+    int OfflineCrews);
 
 public sealed record DashboardTrendPoint(DateOnly DateUtc, int Calls);
 
 public sealed record DashboardForecastDistrict(
     int DistrictId,
     string Name,
-    double PredictedCalls,
-    double LowerBound,
-    double UpperBound);
+    double PredictedCalls);
 
 public sealed record DashboardForecast(
     long Id,
@@ -52,8 +49,6 @@ public sealed record Dashboard(
     int ActiveCalls,
     int NewCalls,
     int AssignedCalls,
-    int CallsLast24Hours,
-    int CallsLast7Days,
     IReadOnlyList<DashboardTrendPoint> CallsTrend,
     IReadOnlyList<DispatchCall> RecentActiveCalls,
     DashboardForecast? LastForecast,

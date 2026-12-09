@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Обстановка";
     var maxDailyCalls = Math.Max(1, Model.CallsTrend.Select(point => point.Calls).DefaultIfEmpty().Max());
-    var maxDistrictCalls = Math.Max(1, Model.Districts.Select(district => district.CallsLast7Days).DefaultIfEmpty().Max());
     var maxForecastCalls = Math.Max(1d, Model.LastForecast?.Districts.Select(district => district.PredictedCalls).DefaultIfEmpty().Max() ?? 0d);
     var maxPlanCrews = Math.Max(1, Model.LastOptimization?.Districts
         .Select(district => Math.Max(district.Before, district.After)).DefaultIfEmpty().Max() ?? 0);
@@ -12,7 +11,7 @@
     <div>
         <p class="eyebrow">ОПЕРАТИВНЫЙ ЦЕНТР</p>
         <h1>Обстановка</h1>
-        <p class="muted">Текущее состояние диспетчерской и аналитика за последние дни</p>
+        <p class="muted">Текущее состояние ресурсов, динамика спроса и результаты аналитических расчётов</p>
     </div>
     <div class="dashboard-head-actions">
         <span class="updated-at">Обновлено: @Model.UpdatedAtUtc.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) UTC</span>
@@ -21,43 +20,34 @@
     </div>
 </header>
 
-<section class="dashboard-metrics" aria-label="Ключевые показатели">
-    <article class="dashboard-metric">
-        <span class="metric-label">Бригады всего</span>
+<section class="dashboard-metrics" aria-label="Текущая оперативная сводка">
+    <article class="dashboard-metric" data-dashboard-metric="crews-total">
+        <span class="metric-label">Бригады в системе</span>
         <strong>@Model.TotalCrews</strong>
         <small>@Model.BusyCrews заняты · @Model.OfflineCrews недоступны</small>
     </article>
-    <article class="dashboard-metric metric-positive">
+    <article class="dashboard-metric metric-positive" data-dashboard-metric="crews-available">
         <span class="metric-label">Свободные бригады</span>
         <strong>@Model.AvailableCrews</strong>
-        <small>Доступны для назначения</small>
+        <small>Готовы к назначению сейчас</small>
     </article>
-    <article class="dashboard-metric metric-warning">
+    <article class="dashboard-metric metric-warning" data-dashboard-metric="calls-active">
         <span class="metric-label">Активные вызовы</span>
         <strong>@Model.ActiveCalls</strong>
         <small>@Model.NewCalls новых · @Model.AssignedCalls назначено</small>
     </article>
-    <article class="dashboard-metric">
-        <span class="metric-label">Вызовы за 24 часа</span>
-        <strong>@Model.CallsLast24Hours</strong>
-        <small>По времени UTC</small>
-    </article>
-    <article class="dashboard-metric">
-        <span class="metric-label">Вызовы за 7 дней</span>
-        <strong>@Model.CallsLast7Days</strong>
-        <small>Все статусы</small>
-    </article>
 </section>
 
 <div class="dashboard-grid dashboard-grid-main">
-    <section class="panel dashboard-panel">
+    <section class="panel dashboard-panel" aria-labelledby="district-resource-title">
         <div class="dashboard-section-head">
             <div>
-                <p class="eyebrow">ОПЕРАТИВНАЯ ОБСТАНОВКА</p>
-                <h2>Бригады по районам</h2>
+                <p class="eyebrow">РЕСУРСЫ · ТЕКУЩЕЕ СОСТОЯНИЕ</p>
+                <h2 id="district-resource-title">Распределение бригад по районам</h2>
             </div>
             <a asp-controller="Crews" asp-action="Index">Открыть бригады →</a>
         </div>
+        <p class="dashboard-panel-description">Показывает, где находятся экипажи и сколько из них свободны, заняты или недоступны.</p>
         @if (Model.Districts.Count == 0)
         {
             <p class="dashboard-empty">Районы ещё не добавлены.</p>
@@ -74,7 +64,7 @@
                     <div class="district-status-item">
                         <div class="district-status-heading">
                             <strong>@district.Name</strong>
-                            <span>@district.CallsLast7Days вызовов за 7 дней</span>
+                            <span>@total бригад</span>
                         </div>
                         <div class="stacked-bar" role="img" aria-label="@district.Name: @district.AvailableCrews свободных, @district.BusyCrews занятых, @district.OfflineCrews недоступных">
                             <span class="bar-available" style="width: @availableWidth.ToString("0.##", CultureInfo.InvariantCulture)%"></span>
@@ -92,15 +82,16 @@
         }
     </section>
 
-    <section class="panel dashboard-panel">
+    <section class="panel dashboard-panel" aria-labelledby="calls-trend-title">
         <div class="dashboard-section-head">
             <div>
-                <p class="eyebrow">ДИНАМИКА</p>
-                <h2>Вызовы по дням</h2>
+                <p class="eyebrow">СПРОС · ИСТОРИЯ</p>
+                <h2 id="calls-trend-title">Динамика зарегистрированных вызовов</h2>
             </div>
-            <span class="muted">7 дней · UTC</span>
+            <span class="muted">7 календарных дней · UTC</span>
         </div>
-        <div class="trend-chart" role="img" aria-label="Количество зарегистрированных вызовов по дням за последние семь дней">
+        <p class="dashboard-panel-description">Количество новых записей о вызовах по дате регистрации. Учитываются все статусы.</p>
+        <div class="trend-chart" role="img" aria-label="Количество зарегистрированных вызовов по каждому из последних семи календарных дней">
             @foreach (var point in Model.CallsTrend)
             {
                 var height = point.Calls == 0 ? 0 : point.Calls * 100d / maxDailyCalls;
@@ -111,28 +102,16 @@
                 </div>
             }
         </div>
-        <div class="dashboard-divider"></div>
-        <h3 class="subsection-title">Нагрузка по районам</h3>
-        <div class="district-load-list">
-            @foreach (var district in Model.Districts.OrderByDescending(item => item.CallsLast7Days))
-            {
-                var width = district.CallsLast7Days * 100d / maxDistrictCalls;
-                <div class="district-load-row">
-                    <span>@district.Name</span>
-                    <div class="load-track"><span style="width: @width.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div>
-                    <strong>@district.CallsLast7Days</strong>
-                </div>
-            }
-        </div>
+        <p class="dashboard-footnote">Это историческая динамика. Прогноз будущего спроса показан отдельно ниже.</p>
     </section>
 </div>
 
 <div class="dashboard-grid dashboard-grid-two">
-    <section class="panel dashboard-panel">
+    <section class="panel dashboard-panel" aria-labelledby="forecast-summary-title">
         <div class="dashboard-section-head">
             <div>
-                <p class="eyebrow">МАШИННОЕ ОБУЧЕНИЕ</p>
-                <h2>Последний прогноз</h2>
+                <p class="eyebrow">СПРОС · ПРОГНОЗ</p>
+                <h2 id="forecast-summary-title">Последний прогноз нагрузки</h2>
             </div>
             <a asp-controller="Forecast" asp-action="Index">Все прогнозы →</a>
         </div>
@@ -143,13 +122,14 @@
                 <span>@forecast.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) UTC</span>
             </div>
             <div class="analysis-kpis">
-                <div><span>Ожидается вызовов</span><strong>@forecast.TotalPredictedCalls.ToString("0.0", CultureInfo.InvariantCulture)</strong></div>
+                <div><span>Вызовов за горизонт</span><strong>@forecast.TotalPredictedCalls.ToString("0.0", CultureInfo.InvariantCulture)</strong></div>
                 <div><span>Горизонт</span><strong>@forecast.HorizonHours ч</strong></div>
-                <div><span>MAE</span><strong>@(forecast.Mae?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—")</strong></div>
+                <div><span title="Средняя абсолютная ошибка на проверочной выборке">MAE</span><strong>@(forecast.Mae?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—")</strong></div>
             </div>
             <p class="muted analysis-model">@forecast.ModelName · @forecast.TrainingSamples.ToString("N0", CultureInfo.InvariantCulture) обучающих наблюдений</p>
             @if (forecast.Districts.Count > 0)
             {
+                <h3 class="subsection-title">Ожидаемая нагрузка по районам</h3>
                 <div class="forecast-load-list">
                     @foreach (var district in forecast.Districts)
                     {
@@ -157,10 +137,10 @@
                         <div class="forecast-load-row">
                             <div><span>@district.Name</span><strong>@district.PredictedCalls.ToString("0.0", CultureInfo.InvariantCulture)</strong></div>
                             <div class="load-track forecast-track"><span style="width: @width.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div>
-                            <small>Оценочный диапазон: @district.LowerBound.ToString("0.0", CultureInfo.InvariantCulture)–@district.UpperBound.ToString("0.0", CultureInfo.InvariantCulture)</small>
                         </div>
                     }
                 </div>
+                <p class="dashboard-footnote">По каждому району показана сумма центральных почасовых прогнозов за весь горизонт. Подробные почасовые значения и оценочные границы доступны в разделе «Прогноз».</p>
             }
             else
             {
@@ -172,17 +152,17 @@
         {
             <div class="dashboard-empty-state">
                 <strong>Прогнозов пока нет</strong>
-                <p>Постройте прогноз, чтобы увидеть ожидаемую нагрузку по районам.</p>
+                <p>Постройте прогноз, чтобы оценить будущую нагрузку по районам.</p>
                 <a class="button" asp-controller="Forecast" asp-action="Index">Перейти к прогнозированию</a>
             </div>
         }
     </section>
 
-    <section class="panel dashboard-panel">
+    <section class="panel dashboard-panel" aria-labelledby="optimization-summary-title">
         <div class="dashboard-section-head">
             <div>
-                <p class="eyebrow">ОПТИМИЗАЦИЯ РЕСУРСОВ</p>
-                <h2>Последний план распределения</h2>
+                <p class="eyebrow">РЕСУРСЫ · РЕКОМЕНДАЦИЯ</p>
+                <h2 id="optimization-summary-title">Последний план размещения</h2>
             </div>
             <a asp-controller="Optimization" asp-action="Index">Все планы →</a>
         </div>
@@ -196,31 +176,38 @@
                 }
                 else
                 {
-                    <span class="status Assigned">Ожидает применения</span>
+                    <span class="status Assigned">Не применён</span>
                 }
             </div>
             <div class="analysis-kpis">
-                <div><span>Назначено бригад</span><strong>@plan.AssignmentCount</strong></div>
-                <div><span>Перемещений</span><strong>@plan.MoveCount</strong></div>
-                <div><span>Оценочное время</span><strong>@plan.TotalRelocationMinutes.ToString("0.0", CultureInfo.InvariantCulture) мин</strong></div>
+                <div><span>Бригад в расчёте</span><strong>@plan.AssignmentCount</strong></div>
+                <div><span>Сменят район</span><strong>@plan.MoveCount</strong></div>
+                <div><span>Сумма перемещений</span><strong>@plan.TotalRelocationMinutes.ToString("0.0", CultureInfo.InvariantCulture) мин</strong></div>
             </div>
             <p class="muted analysis-model">@plan.Algorithm · @plan.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) UTC</p>
-            <h3 class="subsection-title">Участники плана: до и после</h3>
-            <div class="plan-balance-list">
-                @foreach (var district in plan.Districts.Where(item => item.Before > 0 || item.After > 0))
-                {
-                    var beforeWidth = district.Before * 100d / maxPlanCrews;
-                    var afterWidth = district.After * 100d / maxPlanCrews;
-                    <div class="plan-balance-row">
-                        <strong>@district.Name</strong>
-                        <div class="plan-balance-bars">
-                            <div><span>До</span><div class="load-track"><span class="before-fill" style="width: @beforeWidth.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div><b>@district.Before</b></div>
-                            <div><span>После</span><div class="load-track"><span class="after-fill" style="width: @afterWidth.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div><b>@district.After</b></div>
+            @if (plan.Districts.Any(item => item.Before > 0 || item.After > 0))
+            {
+                <h3 class="subsection-title">Размещение участников: до и после</h3>
+                <div class="plan-balance-list">
+                    @foreach (var district in plan.Districts.Where(item => item.Before > 0 || item.After > 0))
+                    {
+                        var beforeWidth = district.Before * 100d / maxPlanCrews;
+                        var afterWidth = district.After * 100d / maxPlanCrews;
+                        <div class="plan-balance-row">
+                            <strong>@district.Name</strong>
+                            <div class="plan-balance-bars">
+                                <div><span>До</span><div class="load-track"><span class="before-fill" style="width: @beforeWidth.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div><b>@district.Before</b></div>
+                                <div><span>После</span><div class="load-track"><span class="after-fill" style="width: @afterWidth.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div><b>@district.After</b></div>
+                            </div>
                         </div>
-                    </div>
-                }
-            </div>
-            <p class="dashboard-footnote">Сравнение учитывает только свободные бригады, участвовавшие в этом плане.</p>
+                    }
+                </div>
+                <p class="dashboard-footnote">Сравниваются только свободные бригады, включённые в расчёт; остальные экипажи в этих значениях не учитываются.</p>
+            }
+            else
+            {
+                <p class="dashboard-empty">В сохранённом плане нет назначений для отображения.</p>
+            }
         }
         else
         {
@@ -233,11 +220,11 @@
     </section>
 </div>
 
-<section class="panel dashboard-panel">
+<section class="panel dashboard-panel" aria-labelledby="active-calls-title">
     <div class="dashboard-section-head">
         <div>
             <p class="eyebrow">ТРЕБУЮТ ВНИМАНИЯ</p>
-            <h2>Активные вызовы</h2>
+            <h2 id="active-calls-title">Активные вызовы</h2>
         </div>
         <a asp-controller="Calls" asp-action="Index">Открыть все вызовы →</a>
     </div>

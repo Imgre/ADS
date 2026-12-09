@@ -186,12 +186,16 @@ def run():
             assert "Password" not in audit_columns and "Token" not in audit_columns
 
             overview = get("/")
-            assert "Бригады по районам" in overview
-            assert "Вызовы по дням" in overview
-            assert "Нагрузка по районам" in overview
-            assert "Последний прогноз" in overview
-            assert "Последний план распределения" in overview
+            assert "Распределение бригад по районам" in overview
+            assert "Динамика зарегистрированных вызовов" in overview
+            assert "Последний прогноз нагрузки" in overview
+            assert "Последний план размещения" in overview
             assert "Активные вызовы" in overview
+            assert overview.count('data-dashboard-metric=') == 3
+            assert "Вызовы за 24 часа" not in overview
+            assert "Вызовы за 7 дней" not in overview
+            assert "Нагрузка по районам" not in overview
+            assert "Оценочный диапазон:" not in overview
             database_explorer = get("/Admin/Database")
             assert "Database Explorer" in database_explorer
             assert "Карта связей таблиц" in database_explorer
@@ -287,7 +291,10 @@ def run():
                 overview_with_forecast = get("/")
                 assert "Прогноз #1" in overview_with_forecast
                 assert "RandomForest" in overview_with_forecast
-                assert "Ожидается вызовов" in overview_with_forecast
+                assert "Вызовов за горизонт" in overview_with_forecast
+                assert "Ожидаемая нагрузка по районам" in overview_with_forecast
+                assert "сумма центральных почасовых прогнозов" in overview_with_forecast
+                assert "Оценочный диапазон:" not in overview_with_forecast
                 assert "План #1" in post("/Optimization/Calculate", "/Optimization", forecastId=1)
                 assert rows("SELECT COUNT(*) FROM OptimizationResults") == [(5,)]
                 assert "Бригада обновлена" in post("/Crews/Edit/1", "/Crews", district=4, status="Available")
@@ -303,7 +310,9 @@ def run():
                 overview_with_plan = get("/")
                 assert "План #2" in overview_with_plan
                 assert "Применён" in overview_with_plan
-                assert "Участники плана: до и после" in overview_with_plan
+                assert "Размещение участников: до и после" in overview_with_plan
+                assert "Бригад в расчёте" in overview_with_plan
+                assert "Сменят район" in overview_with_plan
                 assert rows("""
                     SELECT COUNT(*) FROM OptimizationResults r JOIN AmbulanceCrews c ON c.Id = r.CrewId
                     WHERE r.OptimizationRunId = 2 AND c.CurrentDistrictId = r.TargetDistrictId

@@ -18,42 +18,32 @@ public sealed class DashboardRepository(SqliteConnectionFactory factory, TimePro
         var todayStart = DateTime.SpecifyKind(now.Date, DateTimeKind.Utc);
         var weekStart = todayStart.AddDays(-6);
         var tomorrowStart = todayStart.AddDays(1);
-        var last24Hours = now.AddHours(-24);
 
         var districts = db.Query("""
             SELECT d.Id, d.Name,
                 SUM(CASE WHEN crew.Status = 'Available' THEN 1 ELSE 0 END),
                 SUM(CASE WHEN crew.Status = 'Busy' THEN 1 ELSE 0 END),
-                SUM(CASE WHEN crew.Status = 'Offline' THEN 1 ELSE 0 END),
-                (SELECT COUNT(*) FROM Calls call
-                 WHERE call.DistrictId = d.Id
-                   AND call.CreatedAtUtc >= $weekStart AND call.CreatedAtUtc < $tomorrowStart)
+                SUM(CASE WHEN crew.Status = 'Offline' THEN 1 ELSE 0 END)
             FROM Districts d
             LEFT JOIN AmbulanceCrews crew ON crew.CurrentDistrictId = d.Id
             GROUP BY d.Id, d.Name
             ORDER BY d.Id
             """, reader => new DashboardDistrict(
                 reader.GetInt32(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3),
-                reader.GetInt32(4), reader.GetInt32(5)), transaction,
-            ("$weekStart", Sql.Timestamp(weekStart)), ("$tomorrowStart", Sql.Timestamp(tomorrowStart)));
+                reader.GetInt32(4)), transaction);
 
         var callCounts = db.Query("""
             SELECT
                 SUM(CASE WHEN Status <> 'Completed' THEN 1 ELSE 0 END),
                 SUM(CASE WHEN Status = 'New' THEN 1 ELSE 0 END),
-                SUM(CASE WHEN Status = 'Assigned' THEN 1 ELSE 0 END),
-                SUM(CASE WHEN CreatedAtUtc >= $last24Hours AND CreatedAtUtc < $now THEN 1 ELSE 0 END),
-                SUM(CASE WHEN CreatedAtUtc >= $weekStart AND CreatedAtUtc < $tomorrowStart THEN 1 ELSE 0 END)
+                SUM(CASE WHEN Status = 'Assigned' THEN 1 ELSE 0 END)
             FROM Calls
             """, reader => new
             {
                 Active = reader.IsDBNull(0) ? 0 : reader.GetInt32(0),
                 New = reader.IsDBNull(1) ? 0 : reader.GetInt32(1),
-                Assigned = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
-                Last24Hours = reader.IsDBNull(3) ? 0 : reader.GetInt32(3),
-                Last7Days = reader.IsDBNull(4) ? 0 : reader.GetInt32(4)
-            }, transaction, ("$last24Hours", Sql.Timestamp(last24Hours)), ("$now", Sql.Timestamp(now)),
-            ("$weekStart", Sql.Timestamp(weekStart)), ("$tomorrowStart", Sql.Timestamp(tomorrowStart))).Single();
+                Assigned = reader.IsDBNull(2) ? 0 : reader.GetInt32(2)
+            }, transaction).Single();
 
         var rawTrend = db.Query("""
             SELECT date(CreatedAtUtc), COUNT(*)
@@ -96,8 +86,6 @@ public sealed class DashboardRepository(SqliteConnectionFactory factory, TimePro
             callCounts.Active,
             callCounts.New,
             callCounts.Assigned,
-            callCounts.Last24Hours,
-            callCounts.Last7Days,
             trend,
             recentCalls,
             latestForecast,
@@ -125,15 +113,14 @@ public sealed class DashboardRepository(SqliteConnectionFactory factory, TimePro
 
         var run = runs[0];
         var districtTotals = db.Query("""
-            SELECT district.Id, district.Name,
-                SUM(detail.PredictedCalls), SUM(detail.LowerBound), SUM(detail.UpperBound)
+            SELECT district.Id, district.Name, SUM(detail.PredictedCalls)
             FROM ForecastDetails detail
             JOIN Districts district ON district.Id = detail.DistrictId
             WHERE detail.ForecastRunId = $runId
             GROUP BY district.Id, district.Name
             ORDER BY district.Id
             """, reader => new DashboardForecastDistrict(
-                reader.GetInt32(0), reader.GetString(1), reader.GetDouble(2), reader.GetDouble(3), reader.GetDouble(4)),
+                reader.GetInt32(0), reader.GetString(1), reader.GetDouble(2)),
             transaction, ("$runId", run.Id));
 
         return new DashboardForecast(run.Id, run.CreatedAtUtc, run.HorizonHours, run.ModelName,
