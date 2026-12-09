@@ -6,7 +6,7 @@ from analytics.app.main import app
 from analytics.app.forecasting import MIN_HISTORY_HOURS, MODEL_NAME
 
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Analytics-Api-Key": "test-key-" + ("x" * 48)})
 
 
 def make_forecast_payload(

@@ -4,14 +4,32 @@ namespace Web.Data;
 
 public sealed class SqliteConnectionFactory(IConfiguration configuration, IWebHostEnvironment environment)
 {
+    public string GetDatabasePath() => Path.GetFullPath(
+        configuration["Database:Path"] ?? "App_Data/dispatch.db", environment.ContentRootPath);
+
     public SqliteConnection Open()
     {
-        var path = Path.GetFullPath(configuration["Database:Path"] ?? "App_Data/dispatch.db", environment.ContentRootPath);
+        var path = GetDatabasePath();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return OpenConnection(path, SqliteOpenMode.ReadWriteCreate);
+    }
+
+    public SqliteConnection OpenReadOnly()
+    {
+        var path = GetDatabasePath();
+        if (!File.Exists(path))
+            throw new FileNotFoundException("Dispatch database was not found.");
+        return OpenConnection(path, SqliteOpenMode.ReadOnly);
+    }
+
+    private static SqliteConnection OpenConnection(string path, SqliteOpenMode mode)
+    {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = path,
-            ForeignKeys = true
+            Mode = mode,
+            ForeignKeys = true,
+            DefaultTimeout = 5
         }.ToString());
         try
         {

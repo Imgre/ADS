@@ -17,6 +17,7 @@ public sealed class OptimizationController(AnalyticsRepository repository, Dispa
             selected is null ? [] : repository.Lines(selected.Id), dispatch.Districts(), forecastId));
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public async Task<IActionResult> Calculate(long forecastId, CancellationToken cancellationToken)
     {
@@ -40,6 +41,7 @@ public sealed class OptimizationController(AnalyticsRepository repository, Dispa
         }
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public IActionResult Apply(long id)
     {

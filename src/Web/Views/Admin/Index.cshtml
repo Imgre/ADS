@@ -1,0 +1,45 @@
+@model Web.Models.DatabaseOverview
+@{
+    ViewData["Title"] = "Администрирование";
+}
+<header class="page-head">
+    <div>
+        <p class="eyebrow">ADMINISTRATION</p>
+        <h1>Администрирование</h1>
+        <p class="muted">Состояние и структура основной базы диспетчерской.</p>
+    </div>
+    <div class="admin-actions">
+        <a class="button secondary" asp-action="Architecture">Архитектура системы</a>
+        <a class="button secondary" asp-action="Users">Пользователи и роли</a>
+        <a class="button secondary" asp-action="Audit">Журнал безопасности</a>
+        <a class="button" asp-action="Database">Открыть Database Explorer</a>
+    </div>
+</header>
+<section class="metrics admin-metrics">
+    <div><span>Состояние SQLite</span><strong class="metric-text">@(Model.IntegrityStatus == "ok" ? "Исправна" : "Проверить")</strong><small>@Model.IntegrityStatus</small></div>
+    <div><span>Таблиц в explorer</span><strong>@Model.Tables.Count</strong><small>Разрешённый список бизнес-таблиц</small></div>
+    <div><span>Всего записей</span><strong>@Model.TotalRecords.ToString("N0")</strong><small>По доступным таблицам</small></div>
+    <div><span>Размер файла</span><strong>@((Model.FileSizeBytes / 1024d).ToString("N1"))</strong><small>КиБ · @Model.LogicalName</small></div>
+</section>
+<section class="panel">
+    <div class="page-head compact"><div><h2>Состав базы данных</h2><p class="muted">Содержимое открывается в режиме только для чтения.</p></div></div>
+    <div class="scroll"><table>
+        <thead><tr><th>Таблица</th><th>Назначение</th><th>Записей</th><th>Столбцов</th><th>PK</th><th>FK</th><th>Индексов</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var table in Model.Tables)
+        {
+            <tr>
+                <td><code>@table.Name</code></td><td>@table.Description</td><td>@table.RowCount.ToString("N0")</td>
+                <td>@table.ColumnCount</td><td>@table.PrimaryKeyCount</td><td>@table.ForeignKeyCount</td><td>@table.IndexCount</td>
+                <td><a asp-action="Table" asp-route-table="@table.Name">Открыть</a></td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<section class="panel admin-note">
+    <h2>Контур безопасности</h2>
+    <p>Database Explorer использует отдельное соединение SQLite в режиме Read Only. Пользовательский ввод не выполняется как SQL, а имена таблиц и столбцов ограничены разрешённой схемой.</p>
+    <p class="muted">Учётные записи и журнал безопасности хранятся в отдельной базе auth.db. Административные маршруты доступны только роли Administrator.</p>
+    <p class="muted">Последнее изменение файла: @(Model.LastWriteUtc?.ToString("yyyy-MM-dd HH:mm:ss 'UTC'") ?? "неизвестно").</p>
+</section>

@@ -1,0 +1,113 @@
+@{
+    ViewData["Title"] = "Архитектура системы";
+    var statusUrl = Url.Action("ArchitectureStatus", "Admin") ?? "/Admin/Architecture/Status";
+}
+<header class="page-head architecture-head">
+    <div>
+        <p class="eyebrow">SYSTEM ARCHITECTURE · ROUTE PLAYER</p>
+        <h1>Маршруты обработки данных</h1>
+        <p class="muted">Выберите реальное событие справа, чтобы посмотреть, как соответствующая операция проходит через компоненты системы.</p>
+    </div>
+    <div class="admin-actions">
+        <a class="button secondary" asp-action="Index">Администрирование</a>
+        <a class="button secondary" asp-action="Database">Database Explorer</a>
+    </div>
+</header>
+
+<div class="architecture-page" data-architecture-dashboard data-status-url="@statusUrl" data-poll-interval="5000">
+    <div class="architecture-workbench">
+        <section class="panel architecture-route-panel" aria-labelledby="architecture-route-title">
+            <div class="dashboard-section-head architecture-route-heading">
+                <div>
+                    <p class="eyebrow">DATA FLOW MAP</p>
+                    <h2 id="architecture-route-title" data-route-title>Выберите событие</h2>
+                    <p class="muted" data-route-summary>Справа показана история действий. Выберите запись, чтобы загрузить маршрут её обработки.</p>
+                </div>
+                <span class="status architecture-live-status" data-poll-state data-state="warning">Ожидание проверки</span>
+            </div>
+
+            <div class="architecture-player-toolbar" aria-label="Управление воспроизведением маршрута">
+                <div class="architecture-player-actions">
+                    <button type="button" class="button secondary" data-route-previous disabled>← Назад</button>
+                    <button type="button" class="button primary" data-route-play disabled>▶ Воспроизвести</button>
+                    <button type="button" class="button secondary" data-route-next disabled>Далее →</button>
+                    <button type="button" class="button secondary" data-route-replay disabled>↺ Повторить</button>
+                </div>
+                <div class="architecture-zoom-actions" aria-label="Масштаб схемы">
+                    <button type="button" class="button secondary" data-trace-zoom-out aria-label="Уменьшить схему" disabled>−</button>
+                    <span data-trace-zoom-level>100%</span>
+                    <button type="button" class="button secondary" data-trace-zoom-in aria-label="Увеличить схему" disabled>+</button>
+                    <button type="button" class="button secondary" data-trace-zoom-reset disabled>Сбросить вид</button>
+                </div>
+                <span class="architecture-step-counter" data-route-counter>Маршрут не выбран</span>
+            </div>
+
+            <div class="architecture-trace-viewport" data-trace-viewport>
+                <svg class="architecture-trace-svg" data-trace-graph viewBox="0 0 1000 610" role="group"
+                     aria-label="Детализированный маршрут обработки выбранной операции">
+                    <defs>
+                        <marker id="trace-arrow-muted" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+                            <path d="M0,0 L10,5 L0,10 z" />
+                        </marker>
+                        <marker id="trace-arrow-active" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+                            <path d="M0,0 L10,5 L0,10 z" />
+                        </marker>
+                    </defs>
+                    <text class="architecture-trace-placeholder" x="500" y="300" text-anchor="middle">Выберите событие в истории справа</text>
+                </svg>
+            </div>
+            <p class="architecture-trace-hint">Колесо мыши — масштаб · перетаскивание пустого поля — перемещение · нажмите на узел, чтобы прочитать описание этапа.</p>
+
+            <div class="architecture-step-detail" data-step-detail aria-live="polite">
+                <div class="architecture-step-detail-top">
+                    <span class="eyebrow" data-step-layer>ШАГ МАРШРУТА</span>
+                    <span class="architecture-step-technology" data-step-technology></span>
+                </div>
+                <h3 data-step-title>Маршрут ещё не выбран</h3>
+                <p data-step-description>Выберите событие в правой колонке. Схема покажет задействованные компоненты и последовательность передачи данных.</p>
+                <code data-step-technical hidden></code>
+            </div>
+
+            <p class="architecture-footnote">Как читать схему: сохранённое событие подтверждает, что операция состоялась. Маршрут ниже — документированная успешная последовательность по текущему коду контроллеров, сервисов и репозиториев; это не runtime call stack и не запись каждого вызова метода.</p>
+        </section>
+
+        <aside class="panel architecture-activity-panel" aria-labelledby="architecture-activity-title">
+            <div class="dashboard-section-head architecture-activity-heading">
+                <div>
+                    <p class="eyebrow">OPERATION HISTORY</p>
+                    <h2 id="architecture-activity-title">История действий</h2>
+                    <p class="muted">Нажмите на действие, чтобы выбрать маршрут. История обновляется автоматически.</p>
+                </div>
+                <span class="updated-at" data-architecture-updated>Ожидание данных</span>
+            </div>
+            <ol class="architecture-activity" data-architecture-activity aria-live="off" aria-relevant="additions text">
+                <li class="architecture-activity-empty">Загружаем последние события…</li>
+            </ol>
+        </aside>
+    </div>
+
+    <section class="architecture-service-status" aria-label="Состояние компонентов системы">
+        <article class="panel architecture-service-card">
+            <span class="eyebrow">WEB APPLICATION</span>
+            <strong>ASP.NET Core MVC</strong>
+            <span class="status" data-status-for="web">Проверяется…</span>
+            <small data-status-detail-for="web">Веб-приложение обрабатывает текущий запрос.</small>
+        </article>
+        <article class="panel architecture-service-card">
+            <span class="eyebrow">BUSINESS DATA</span>
+            <strong>SQLite · dispatch.db</strong>
+            <span class="status" data-status-for="database">Проверяется…</span>
+            <small data-status-detail-for="database">Контрольный read-only запрос.</small>
+        </article>
+        <article class="panel architecture-service-card">
+            <span class="eyebrow">ANALYTICS SERVICE</span>
+            <strong>Python · FastAPI</strong>
+            <span class="status" data-status-for="analytics">Проверяется…</span>
+            <small data-status-detail-for="analytics">Внутренний endpoint /health.</small>
+        </article>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/architecture.js" asp-append-version="true" defer></script>
+}

@@ -1,0 +1,25 @@
+@model LoginPage
+@{
+    ViewData["Title"] = "Вход";
+}
+<section class="auth-shell">
+    <div class="auth-card">
+        <p class="eyebrow">ЗАЩИЩЁННЫЙ ДОСТУП</p>
+        <h1>Вход в систему</h1>
+        <p class="muted">Введите учётные данные, выданные администратором.</p>
+        <form asp-action="Login" method="post" class="fields auth-form">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="validation"></div>
+            <label asp-for="Input.Username">Имя пользователя
+                <input asp-for="Input.Username" autocomplete="username" autofocus required />
+            </label>
+            <label asp-for="Input.Password">Пароль
+                <input asp-for="Input.Password" autocomplete="current-password" required />
+            </label>
+            <label class="checkbox-label">
+                <input asp-for="Input.RememberMe" /> Оставаться в системе на этом устройстве
+            </label>
+            <button type="submit">Войти</button>
+        </form>
+    </div>
+</section>

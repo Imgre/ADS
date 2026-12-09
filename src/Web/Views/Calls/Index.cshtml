@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Вызовы";
 }
-<header class="page-head"><h1>Вызовы</h1><a class="button" href="#new-call">Новый вызов</a></header>
+<header class="page-head"><h1>Вызовы</h1>@if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator")) { <a class="button" href="#new-call">Новый вызов</a> }</header>
 <section class="panel">
     <form method="get" class="inline" asp-action="Index">
         <label for="status">Статус</label>
@@ -31,6 +31,8 @@
                     <td><span class="status @call.Status">@StatusText.Label(call.Status)</span></td>
                     <td>@(call.Crew ?? "—")</td><td>@call.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</td>
                     <td>
+                    @if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator"))
+                    {
                     @if (call.Status == "New" && Model.AvailableCrews.Count > 0)
                     {
                         <form asp-action="Assign" asp-route-id="@call.Id" method="post" class="inline">
@@ -51,6 +53,11 @@
                     else if (call.Status == "New")
                     {
                         <span class="muted">Нет свободных бригад</span>
+                    }
+                    }
+                    else
+                    {
+                        <span class="muted">Только просмотр</span>
                     }
                     </td>
                 </tr>
@@ -73,6 +80,8 @@
         </nav>
     }
 </section>
+@if (User.IsInRole("Dispatcher") || User.IsInRole("Administrator"))
+{
 <section class="panel" id="new-call">
     <h2>Новый вызов</h2>
     <p class="muted">Укажите условный тип без персональных и медицинских данных.</p>
@@ -96,3 +105,4 @@
         <button>Зарегистрировать вызов</button>
     </form>
 </section>
+}

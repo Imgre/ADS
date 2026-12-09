@@ -1,0 +1,46 @@
+@model Web.Models.DatabaseRecord
+@{
+    ViewData["Title"] = $"Запись · {Model.Details.Name}";
+    string? PrimaryKeySummary() => string.Join(", ", Model.Details.Columns
+        .Where(column => column.IsPrimaryKey)
+        .Select(column => $"{column.Name}={Model.Values[column.Name]}"));
+}
+<header class="page-head">
+    <div><p class="eyebrow"><a asp-action="Database">DATABASE EXPLORER</a> / <a asp-action="Table" asp-route-table="@Model.Details.Name">@Model.Details.Name</a> / RECORD</p><h1>Запись таблицы @Model.Details.Name</h1><p class="muted">Ключ: @PrimaryKeySummary()</p></div>
+    <a class="button secondary" asp-action="Table" asp-route-table="@Model.Details.Name">К таблице</a>
+</header>
+<section class="panel">
+    <div class="page-head compact"><div><h2>Значения записи</h2><p class="muted">Только чтение · все значения отображаются как текст.</p></div></div>
+    <div class="scroll"><table class="schema-table">
+        <thead><tr><th>Столбец</th><th>Тип</th><th>Значение</th><th>Ограничения</th></tr></thead>
+        <tbody>
+        @foreach (var column in Model.Details.Columns)
+        {
+            var constraints = new List<string>();
+            if (column.IsPrimaryKey) constraints.Add($"PK · {column.PrimaryKeyOrder}");
+            if (column.IsNotNull) constraints.Add("NOT NULL");
+            <tr><td><code>@column.Name</code></td><td>@(string.IsNullOrWhiteSpace(column.DataType) ? "—" : column.DataType)</td><td class="record-value">@Model.Values[column.Name]</td><td>@(constraints.Count == 0 ? "—" : string.Join(" · ", constraints))</td></tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Внешние связи</h2>
+    @if (Model.Details.ForeignKeys.Count == 0)
+    {
+        <p class="muted">У таблицы нет внешних ключей.</p>
+    }
+    else
+    {
+        <div class="relation-list">
+        @foreach (var foreignKey in Model.Details.ForeignKeys)
+        {
+            <div class="relation-row">
+                <span><code>@foreignKey.FromColumn</code> = @Model.Values[foreignKey.FromColumn]</span>
+                <span class="relation-arrow">→</span>
+                <span><code>@foreignKey.ReferencedTable.@foreignKey.ToColumn</code></span>
+            </div>
+        }
+        </div>
+    }
+</section>

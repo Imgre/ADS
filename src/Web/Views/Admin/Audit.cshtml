@@ -1,0 +1,106 @@
+@model Web.Models.SecurityAuditPage
+@using Web.Services
+@using Web.Security
+@{
+    ViewData["Title"] = "Журнал безопасности";
+    var eventOptions = new[]
+    {
+        ("", "Все события"),
+        (AuditEventTypes.LoginSucceeded, "Успешный вход"),
+        (AuditEventTypes.LoginFailed, "Неудачная попытка входа"),
+        (AuditEventTypes.Logout, "Выход из системы"),
+        (AuditEventTypes.AccessDenied, "Отказ в доступе"),
+        (AuditEventTypes.UserCreated, "Создание пользователя"),
+        (AuditEventTypes.UserRoleChanged, "Изменение роли"),
+        (AuditEventTypes.UserDisabled, "Отключение пользователя"),
+        (AuditEventTypes.UserEnabled, "Включение пользователя"),
+        (AuditEventTypes.UserPasswordReset, "Сброс пароля")
+    };
+}
+<header class="page-head">
+    <div>
+        <p class="eyebrow">SECURITY AUDIT</p>
+        <h1>Журнал безопасности</h1>
+        <p class="muted">История входов и административных действий. Пароли, cookie и токены в журнал не записываются.</p>
+    </div>
+    <div class="admin-actions">
+        <a class="button secondary" asp-action="Index">Администрирование</a>
+        <a class="button secondary" asp-action="Users">Пользователи и роли</a>
+    </div>
+</header>
+
+<section class="metrics audit-metrics">
+    <div><span>Найдено событий</span><strong>@Model.TotalCount.ToString("N0")</strong><small>С учётом текущих фильтров</small></div>
+    <div><span>Страница</span><strong>@Model.Page / @Model.TotalPages</strong><small>По 30 записей</small></div>
+    <div><span>События</span><strong>@Model.Events.Count</strong><small>На текущей странице</small></div>
+</section>
+
+<section class="panel">
+    <form asp-action="Audit" method="get" class="audit-filter-form">
+        <label>Тип события
+            <select name="eventType">
+                @foreach (var option in eventOptions)
+                {
+                    <option value="@option.Item1" selected="@(option.Item1 == Model.EventType ? "selected" : null)">@option.Item2</option>
+                }
+            </select>
+        </label>
+        <label>Поиск по пользователю, IP или описанию
+            <input name="search" value="@Model.Search" maxlength="80" placeholder="Например, dispatcher" />
+        </label>
+        <button type="submit">Применить фильтр</button>
+        <a class="button secondary" asp-action="Audit">Сбросить</a>
+    </form>
+    <div class="scroll">
+        <table class="audit-table">
+            <thead><tr><th>Время (UTC)</th><th>Событие</th><th>Результат</th><th>Инициатор</th><th>Цель</th><th>IP-адрес</th><th>Детали</th></tr></thead>
+            <tbody>
+            @if (Model.Events.Count == 0)
+            {
+                <tr><td colspan="7" class="muted">События не найдены.</td></tr>
+            }
+            @foreach (var item in Model.Events)
+            {
+                <tr>
+                    <td class="audit-time">@item.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td><strong>@item.EventLabel</strong><small class="muted audit-code">@item.EventType</small></td>
+                    <td><span class="status @(item.Succeeded ? "status-success" : "status-danger")">@(item.Succeeded ? "Успешно" : "Отклонено")</span></td>
+                    <td>@item.ActorUsername</td>
+                    <td>@(item.TargetUsername ?? "—")</td>
+                    <td><code>@(item.RemoteAddress ?? "—")</code></td>
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(item.Details))
+                        {
+                            <details><summary>Подробнее</summary><p class="audit-details">@item.Details</p>
+                                @if (!string.IsNullOrWhiteSpace(item.UserAgent))
+                                {
+                                    <small class="muted">@item.UserAgent</small>
+                                }
+                            </details>
+                        }
+                        else
+                        {
+                            <span class="muted">—</span>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="explorer-pagination audit-pagination" aria-label="Страницы журнала">
+            <a class="button secondary @(Model.Page <= 1 ? "disabled" : "")"
+               asp-action="Audit" asp-route-eventType="@Model.EventType" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Назад</a>
+            <span class="muted">Страница @Model.Page из @Model.TotalPages</span>
+            <a class="button secondary @(Model.Page >= Model.TotalPages ? "disabled" : "")"
+               asp-action="Audit" asp-route-eventType="@Model.EventType" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Далее</a>
+        </nav>
+    }
+</section>
+<section class="panel admin-note">
+    <h2>Состав записи аудита</h2>
+    <p>Для события сохраняются дата и время UTC, инициатор, тип действия, результат, целевая учётная запись, адрес источника и ограниченная строка User-Agent.</p>
+    <p class="muted">Журнал хранится в отдельной базе auth.db. В интерфейсе нет операций редактирования или удаления записей аудита.</p>
+</section>

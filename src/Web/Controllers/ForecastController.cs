@@ -30,6 +30,7 @@ public sealed class ForecastController(AnalyticsRepository repository, DispatchR
         }
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = Web.Security.AppPolicies.CanDispatch)]
     [HttpPost]
     public async Task<IActionResult> Calculate(CancellationToken cancellationToken)
     {

@@ -7,8 +7,6 @@ public record Crew(int Id, string Code, string Status, int DistrictId, string Di
 public record DispatchCall(long Id, string Type, int Priority, string District, DateTime CreatedAtUtc, string Status, string? Crew);
 public record CallsPage(IReadOnlyList<DispatchCall> Calls, IReadOnlyList<District> Districts,
     IReadOnlyList<Crew> AvailableCrews, string? Status, NewCall Input, int Page, bool HasNextPage);
-public record Dashboard(IReadOnlyList<District> Districts, IReadOnlyList<Crew> Crews,
-    IReadOnlyList<DispatchCall> ActiveCalls, DateTime? LastForecast, DateTime? LastOptimization);
 public record CrewsPage(IReadOnlyList<Crew> Crews, IReadOnlyList<District> Districts);
 
 public sealed class NewCall
