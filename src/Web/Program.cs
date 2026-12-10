@@ -1,5 +1,8 @@
+using System.Net;
 using System.Text;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -9,6 +12,31 @@ using Web.Security;
 using Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var trustLoopbackProxyHeaders = builder.Configuration.GetValue<bool>("ReverseProxy:TrustLoopbackProxyHeaders");
+if (trustLoopbackProxyHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.KnownProxies.Add(IPAddress.Loopback);
+        options.KnownProxies.Add(IPAddress.IPv6Loopback);
+        options.KnownProxies.Add(IPAddress.Loopback.MapToIPv6());
+    });
+}
+
+var dataProtectionPath = builder.Configuration["DataProtection:KeyRingPath"];
+if (!string.IsNullOrWhiteSpace(dataProtectionPath))
+{
+    var absoluteKeyRingPath = Path.GetFullPath(dataProtectionPath, builder.Environment.ContentRootPath);
+    Directory.CreateDirectory(absoluteKeyRingPath);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(absoluteKeyRingPath))
+        .SetApplicationName("AmbulanceDecisionSupport");
+}
+
 var analyticsApiKey = builder.Configuration["AnalyticsApi:ApiKey"];
 if (string.IsNullOrWhiteSpace(analyticsApiKey) || Encoding.UTF8.GetByteCount(analyticsApiKey) < 32)
 {
@@ -137,6 +165,11 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<IdentityDatabaseInitializer>().InitializeAsync();
 }
 
+// Only trust forwarded scheme/client-address headers when the local reverse proxy
+// connects over loopback. X-Forwarded-Host is deliberately not enabled.
+if (trustLoopbackProxyHeaders)
+    app.UseForwardedHeaders();
+
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
@@ -169,5 +202,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<AccountSecurityMiddleware>();
 app.UseAuthorization();
+app.MapGet("/health/live", () => Results.Json(new { status = "ok", service = "ads-web" }))
+    .AllowAnonymous();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 app.Run();

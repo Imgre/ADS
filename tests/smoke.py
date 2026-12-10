@@ -13,9 +13,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import HTTPCookieProcessor, build_opener, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "Web"
@@ -29,7 +29,9 @@ def port():
 
 
 @contextmanager
-def serve(args, directory, url, env=None):
+def serve(args, directory, url, env=None, readiness_headers=None, readiness_path="/"):
+    readiness_url = url + readiness_path
+    readiness_request = Request(readiness_url, headers=readiness_headers or {})
     with tempfile.TemporaryFile(mode="w+b") as output:
         with subprocess.Popen(args, cwd=directory, env=env, stdout=output, stderr=subprocess.STDOUT) as process:
             try:
@@ -37,12 +39,17 @@ def serve(args, directory, url, env=None):
                     if process.poll() is not None:
                         raise RuntimeError(f"Process exited: {args[0]}")
                     try:
-                        with urlopen(url, timeout=1):
+                        with urlopen(readiness_request, timeout=1):
                             break
+                    except HTTPError as error:
+                        body = error.read().decode("utf-8", errors="replace")[:300]
+                        raise RuntimeError(
+                            f"Readiness endpoint returned HTTP {error.code} at {readiness_url}: {body}"
+                        ) from error
                     except (TimeoutError, URLError):
                         time.sleep(0.15)
                 else:
-                    raise RuntimeError(f"No response at {url}")
+                    raise RuntimeError(f"No response at {readiness_url}")
                 yield process
             except Exception:
                 output.seek(0)
@@ -118,6 +125,9 @@ def run():
         get, post, login = create_browser(web_url)
         with serve(web_command, WEB, web_url, env):
             anonymous_get, _, _ = create_browser(web_url)
+            live_response = anonymous_get("/health/live")
+            assert '"status":"ok"' in live_response
+            assert '"service":"ads-web"' in live_response
             assert "Вход в систему" in anonymous_get("/")
             failed_login_get, _, failed_login = create_browser(web_url)
             failed_response = failed_login("admin", "Wrong-Password-For-Audit-2026!")
@@ -356,7 +366,57 @@ def run():
                        (SELECT COUNT(*) FROM OptimizationRuns), (SELECT COUNT(*) FROM AmbulanceCrews)
                 """) == saved_counts
             assert rows("PRAGMA foreign_key_check") == []
-    print("Dispatch workflow passed.")
+
+        production_web_port = port()
+        production_web_url = f"http://127.0.0.1:{production_web_port}"
+        production_env = dict(
+            env,
+            ASPNETCORE_ENVIRONMENT="Production",
+            ReverseProxy__TrustLoopbackProxyHeaders="true",
+            DataProtection__KeyRingPath=str(Path(temporary) / "production-key-ring"),
+        )
+        production_command = ["dotnet", str(DLL), "--urls", production_web_url]
+        proxy_headers = {
+            "Host": "smoke.trycloudflare.com",
+            "X-Forwarded-Proto": "https",
+            "X-Forwarded-For": "198.51.100.27",
+        }
+        with serve(
+            production_command,
+            WEB,
+            production_web_url,
+            production_env,
+            readiness_headers=proxy_headers,
+            readiness_path="/health/live",
+        ):
+            live_request = Request(production_web_url + "/health/live", headers=proxy_headers)
+            with urlopen(live_request, timeout=5) as response:
+                live_payload = json.loads(response.read().decode("utf-8"))
+                assert live_payload == {"status": "ok", "service": "ads-web"}
+                assert "max-age=" in response.headers.get("Strict-Transport-Security", "")
+
+            login_request = Request(production_web_url + "/Account/Login", headers=proxy_headers)
+            with urlopen(login_request, timeout=5) as response:
+                cookies = response.headers.get_all("Set-Cookie", [])
+                assert any(
+                    "__Host-Dispatch.Antiforgery=" in cookie and "; secure" in cookie.casefold()
+                    for cookie in cookies
+                )
+                assert "Вход в систему" in response.read().decode("utf-8")
+
+            forbidden_host_request = Request(
+                production_web_url + "/health/live",
+                headers={"Host": "not-allowed.example.net", "X-Forwarded-Proto": "https"},
+            )
+            try:
+                urlopen(forbidden_host_request, timeout=5)
+            except HTTPError as error:
+                assert error.code == 400
+            else:
+                raise AssertionError("Production host filtering accepted an unlisted host.")
+
+        assert list((Path(temporary) / "production-key-ring").glob("*.xml"))
+    print("Dispatch workflow and production proxy checks passed.")
 
 
 if __name__ == "__main__":
